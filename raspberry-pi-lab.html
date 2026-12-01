@@ -113,6 +113,8 @@ code.run:hover{border-color:var(--accent);color:var(--accent)}
 #vsteps code{font:600 12.5px "JetBrains Mono";display:block;color:var(--ink)}
 #vsteps span{font-size:13px;color:var(--muted);display:block}
 #vsteps em{font:11px "JetBrains Mono";color:var(--info);font-style:normal}
+#vstory{margin-top:14px;padding:12px 14px;border-left:4px solid var(--accent);background:var(--sunk);border-radius:8px;font-size:14.5px;line-height:1.65}
+#vstory b{color:var(--accent)}
 .legend{display:flex;flex-wrap:wrap;gap:6px 12px;font:11.5px "JetBrains Mono";color:var(--muted);margin-top:10px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 </style>
@@ -144,6 +146,7 @@ code.run:hover{border-color:var(--accent);color:var(--accent)}
         <div class="legend"><span><i style="background:#4cc38a"></i>R running</span><span><i style="background:#6fa6e8"></i>S sleeping</span><span><i style="background:#e3b341"></i>T stopped</span><span><i style="background:#7c8794"></i>Z zombie</span><span><i style="background:#d2a8ff"></i>RAM used by memhog</span><span><i style="background:#ffb36b"></i>system call</span></div>
       </div>
     </div>
+    <div id="vstory"><b>In plain words:</b> type a command and the whole story of what happened inside the operating system will be written here.</div>
   </div>
   </div>
   <aside>
@@ -1115,9 +1118,9 @@ function explainOne(t){
   steps.push(...sp.steps);
   if(r.err&&/Permission denied|not permitted/.test(r.err)&&!steps.some(s=>s.bad)){const k=/kill|renice/.test(name)?(name==='renice'?'k.sched':'k.sig'):'k.vfs';steps.push(S(k,ext?'proc':'shell',/not permitted/.test(r.err)?'→ EPERM':'→ EACCES',r.err.trim().split('\n')[0]+'  — the kernel’s permission check failed.',true))}
   else if(r.err&&/No such/.test(r.err)&&!steps.some(s=>s.bad))steps.push(S('k.vfs',ext?'proc':'shell','→ ENOENT',r.err.trim().split('\n')[0],true));
+  if(t.last&&!t.redir&&(r.out||'').trim())steps.push(S(ext?'proc':'shell','tty','write(1, …)','Output goes to fd 1 → the terminal (tty) driver → your screen.'));
   if(r.long){steps.push(t.bg?S('proc','k.sched','keeps running (&)','With &, bash does not wait: it prints [job] PID and gives the prompt back immediately.'):S('shell','k.sched','wait4() — bash blocks','bash waits for this foreground process. Ctrl+C = SIGINT, Ctrl+Z = SIGTSTP (sent by the terminal driver).'))}
   else if(ext)steps.push(S('proc','k.sched',`exit(${r.code|0}) → wait4()`,`${name==='__script'?'The script':name} exits; the kernel frees its memory and wakes bash, which reads the exit status ($? = ${r.code|0}).`));
-  if(t.last&&!t.redir&&(r.out||'').trim())steps.push(S(ext?'proc':'shell','tty','write(1, …)','Output goes to fd 1 → the terminal (tty) driver → your screen.'));
   return{desc:sp.desc,steps};
 }
 function build(line,trace){
@@ -1136,7 +1139,17 @@ function show(line,trace){
   el('vtitle').textContent='$ '+cur.title;
   el('vdesc').textContent=cur.desc;
   el('vsteps').innerHTML=cur.steps.length?cur.steps.map((s,i)=>`<li data-i="${i}" class="${s.bad?'bad':''}"><code>${esc(s.s)}</code><span>${esc(s.d)}</span><em>${esc(nodeName(s.f))} → ${esc(nodeName(s.t))}</em></li>`).join(''):'<li class="none"><span>No system call needed beyond what bash already has — this is a shell builtin.</span></li>';
+  el('vstory').innerHTML=story(cur);
   queue=cur.steps.slice();playing=true;
+}
+function story(c){
+  if(!c.steps.length)return `<b>In plain words:</b> ${esc(c.desc)} Because this is a shell builtin, bash did everything itself: no new process was created and no extra system call was needed.`;
+  const W=['First','Then','Next','After that','Then','Next','After that','Then','Next','Then'];
+  const parts=c.steps.map((s,i)=>{let d=s.d.trim();if(!d)d=`the ${nodeName(s.f)} talked to the ${nodeName(s.t)}.`;
+    d=d.charAt(0).toLowerCase()+d.slice(1);if(!/[.!?]$/.test(d))d+='.';
+    const w=i===0?'First':i===c.steps.length-1&&c.steps.length>1?'Finally':W[i%W.length];
+    return `${w}, <code>${esc(s.s)}</code> went from the <i>${esc(nodeName(s.f))}</i> to the <i>${esc(nodeName(s.t))}</i>: ${esc(d)}`});
+  return `<b>In plain words:</b> ${esc(c.desc)} `+parts.join(' ')+(c.steps.some(s=>s.bad)?' <b>The request failed</b>, so the command could not do its job.':'');
 }
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
 const NAMES={shell:'bash','proc':'process',child:'child','k.sched':'Scheduler','k.sig':'Signals','k.mm':'Memory Mgr','k.vfs':'VFS / ext4','k.dev':'Drivers','hw.cpu':'CPU','hw.ram':'RAM','hw.sd':'SD card','hw.gpio':'GPIO pins',tty:'Terminal'};
@@ -1146,6 +1159,7 @@ function keySignal(sig,pid){
     steps:[S('tty','k.sig',sig==='INT'?'SIGINT':'SIGTSTP','The tty driver translates the key into a signal.'),S('k.sig','pid:'+pid,'deliver','Default action: '+(sig==='INT'?'terminate.':'stop → state T.')),S('k.sched','shell','wait4() returns','bash wakes up and shows the prompt again.')]};
   el('vtitle').textContent=cur.title;el('vdesc').textContent=cur.desc;
   el('vsteps').innerHTML=cur.steps.map((s,i)=>`<li data-i="${i}"><code>${s.s}</code><span>${s.d}</span><em>${nodeName(s.f)} → ${nodeName(s.t)}</em></li>`).join('');
+  el('vstory').innerHTML=story(cur);
   queue=cur.steps.slice();playing=true;stepIdx=-1;
 }
 let queue=[],playing=false;
