@@ -36,7 +36,7 @@ button{font:inherit;cursor:pointer}
 @media (max-width:980px){.grid{grid-template-columns:1fr}}
 /* terminal */
 .term{background:var(--term-bg);color:var(--term-ink);border-radius:12px;border:1px solid #000;
-  font:13.5px/1.45 "JetBrains Mono",ui-monospace,monospace;height:calc(100vh - 130px);min-height:440px;
+  font:13.5px/1.45 "JetBrains Mono",ui-monospace,monospace;height:52vh;min-height:360px;
   display:flex;flex-direction:column;overflow:hidden;position:relative}
 .tbar{display:flex;align-items:center;gap:7px;padding:8px 12px;background:#1A222C;color:#8FA0B3;font-size:12px}
 .tbar i{width:11px;height:11px;border-radius:50%;display:inline-block}
@@ -92,6 +92,29 @@ code.run:hover{border-color:var(--accent);color:var(--accent)}
 .progress div{height:100%;background:var(--ok);width:0;transition:width .4s}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ok);color:#fff;padding:8px 16px;border-radius:8px;font-weight:600;opacity:0;transition:.3s;pointer-events:none;z-index:9}
 .toast.show{opacity:1}
+.leftcol{min-width:0}
+.viz{margin-top:16px}
+.vgrid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:14px}
+@media (max-width:1180px){.vgrid{grid-template-columns:1fr}}
+#v3d{height:440px;border-radius:10px;overflow:hidden;background:#0b1016;position:relative;touch-action:none;cursor:grab}
+#v3d canvas{display:block}
+#v3d .hint{position:absolute;left:10px;bottom:8px;font:11px "JetBrains Mono";color:#8fa0b3;pointer-events:none}
+.nogl{color:#8fa0b3;padding:20px;font:13px "JetBrains Mono"}
+#vtitle{font:600 14px "JetBrains Mono";color:var(--accent);word-break:break-all}
+#vdesc{font-size:14px;margin:6px 0 10px}
+#vsteps{list-style:none;margin:0;padding:0;max-height:330px;overflow-y:auto;counter-reset:st}
+#vsteps li{counter-increment:st;position:relative;padding:7px 8px 7px 34px;border-radius:8px;border:1px solid transparent;margin-bottom:4px;opacity:.55;transition:.25s}
+#vsteps li::before{content:counter(st);position:absolute;left:8px;top:8px;width:18px;height:18px;border-radius:50%;background:var(--sunk);font:600 11px/18px "JetBrains Mono";text-align:center;color:var(--muted)}
+#vsteps li.on{opacity:1;border-color:var(--accent);background:var(--accent-soft)}
+#vsteps li.past{opacity:.9}
+#vsteps li.past::before{background:var(--ok);color:#fff}
+#vsteps li.bad code{color:#d33}#vsteps li.bad.past::before{background:#d33}
+#vsteps li.none{opacity:.9;padding-left:8px}#vsteps li.none::before{display:none}
+#vsteps code{font:600 12.5px "JetBrains Mono";display:block;color:var(--ink)}
+#vsteps span{font-size:13px;color:var(--muted);display:block}
+#vsteps em{font:11px "JetBrains Mono";color:var(--info);font-style:normal}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font:11.5px "JetBrains Mono";color:var(--muted);margin-top:10px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 </style>
 </head>
 <body>
@@ -104,11 +127,25 @@ code.run:hover{border-color:var(--accent);color:var(--accent)}
   </div>
 </header>
 <div class="grid">
+  <div class="leftcol">
   <section class="term" aria-label="Terminal">
     <div class="tbar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><span class="t" id="ttitle">pi@raspberrypi: ~</span></div>
     <div id="screen"><div id="out"></div><div id="inline"><span class="p" id="prompt"></span><input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="command"></div></div>
     <div id="editor" hidden><div class="eh" id="ehead">GNU nano 7.2</div><textarea id="etext" spellcheck="false"></textarea><div class="ef">^S Save &nbsp; ^X Exit &nbsp; (Esc also exits)</div></div>
   </section>
+  <div class="card viz">
+    <h2>Inside the Pi <span><button class="btn" id="vreplay">Replay</button> <button class="btn" id="vview">Reset view</button></span></h2>
+    <div class="vgrid">
+      <div id="v3d"><div class="hint">drag = rotate · wheel = zoom</div></div>
+      <div>
+        <div id="vtitle">$ (type a command)</div>
+        <div id="vdesc">Every command you type is animated here: which process makes which system call, which part of the kernel handles it, and what happens in the CPU, RAM, SD card and GPIO pins.</div>
+        <ol id="vsteps"></ol>
+        <div class="legend"><span><i style="background:#4cc38a"></i>R running</span><span><i style="background:#6fa6e8"></i>S sleeping</span><span><i style="background:#e3b341"></i>T stopped</span><span><i style="background:#7c8794"></i>Z zombie</span><span><i style="background:#d2a8ff"></i>RAM used by memhog</span><span><i style="background:#ffb36b"></i>system call</span></div>
+      </div>
+    </div>
+  </div>
+  </div>
   <aside>
     <div class="card">
       <h2>Board <span>GPIO header</span></h2>
@@ -426,7 +463,7 @@ function parse(tokens){
 let ALIASES={ll:'ls -l',la:'ls -A',l:'ls -CF'};
 const LONG={}; // long-running programs: return a process spec
 async function runLine(line){
-  RT.euser=null;
+  RT.euser=null;RT.trace=[];window.__vizPid=null;
   const tk=tokenize(line);if(tk.err){print('-bash: '+tk.err);RT.last=2;return}
   const pr=parse(tk);if(pr.err){print('-bash: '+pr.err);RT.last=2;return}
   for(const st of pr.seq){
@@ -461,12 +498,14 @@ async function runPipeline(pipe,bg,line){
     const c=pipe[i],last=i===pipe.length-1;
     const tty=last&&!c.out;
     const r=execCmd(c,input,tty,false);
+    RT.trace.push({argv:c.argv,r,bg,pipeN:pipe.length,redir:c.out,last});clearTimeout(RT.vt);RT.vt=setTimeout(()=>window.VIZ&&VIZ.show(line,RT.trace),0);
     if(r.err&&!c.errNull){if(c.err2out&&!last)input=(input||'')+r.err;else print(r.err)}
     if(r.long){ // a process that keeps running
       const spec=r.long;
       if(c.out&&spec.kind==='yesprint')spec.kind='hog';
       if(!last&&spec.kind==='yesprint')spec.kind='hog';
       const p=spawn(Object.assign({cmd:c.argv.join(' ')},spec));
+      window.__vizPid=p.pid;
       const job={id:nextJobId(),pid:p.pid,cmd:text+(bg?' &':''),state:'Running'};RT.jobs.push(job);
       if(bg)print(`[${job.id}] ${p.pid}`);
       if(spec.onStart)spec.onStart(p);
@@ -483,7 +522,7 @@ async function runPipeline(pipe,bg,line){
 function nextJobId(){let i=1;while(RT.jobs.some(j=>j.id===i))i++;return i}
 function waitFg(job){return new Promise(res=>{RT.fg={job,resolve:res};$('inline').style.opacity='0';cmdEl.value=''})}
 function interruptFg(sig){
-  if(!RT.fg)return;const p=procByPid(RT.fg.job.pid);
+  if(!RT.fg)return;const p=procByPid(RT.fg.job.pid);window.VIZ&&VIZ.keySignal(sig,RT.fg.job.pid);
   if(sig==='INT'){print('^C');RT.interrupted=true;if(p)signal(p,'INT');else{const r=RT.fg.resolve;RT.fg=null;r(130)}ev('ctrl_c')}
   else{print('^Z');const job=RT.fg.job;if(p){p.prev=p.st;p.st='T'}job.state='Stopped';const r=RT.fg.resolve;RT.fg=null;
     print(`\n[${job.id}]+  Stopped                 ${job.cmd}`);RT.interrupted=true;ev('ctrl_z');r(148)}
@@ -823,7 +862,7 @@ const _exec=execCmd;
 execCmd=function(c,stdin,tty,sync){const r=_exec(c,stdin,tty,sync);if(r&&r.fgJob){r.out=r.out;r.fgWait=r.fgJob}return r};
 const _runPipeline=runPipeline;
 runPipeline=async function(pipe,bg,line){
-  if(pipe.length===1&&pipe[0].argv[0]==='fg'){const r=CMDS.fg(pipe[0].argv.slice(1));if(r.err){print(r.err);return 1}print(r.out);return await waitFg(r.fgJob)}
+  if(pipe.length===1&&pipe[0].argv[0]==='fg'){const r=CMDS.fg(pipe[0].argv.slice(1));RT.trace.push({argv:pipe[0].argv,r:{},last:true});window.VIZ&&VIZ.show(line,RT.trace);if(r.err){print(r.err);return 1}print(r.out);return await waitFg(r.fgJob)}
   return _runPipeline(pipe,bg,line)};
 
 /* ================= editor ================= */
@@ -891,7 +930,7 @@ function renderSide(){
   $('ptable').innerHTML='<tr><th>PID</th><th>PPID</th><th>S</th><th>NI</th><th>%CPU</th><th>CMD</th></tr>'+list.map(p=>`<tr><td>${p.pid}</td><td>${p.ppid}</td><td class="st-${p.st}">${p.st}</td><td>${p.nice}</td><td>${p.cpu.toFixed(0)}</td><td class="cmd" title="${html(p.cmd)}">${html(p.cmd)}</td></tr>`).join('');
   renderLeds();
 }
-const press=v=>{btnDown=v;$('btn4').classList.toggle('down',v);if(v)ev('button_pressed')};
+const press=v=>{btnDown=v;window.__btnDown=v;$('btn4').classList.toggle('down',v);if(v)ev('button_pressed')};
 $('btn4').addEventListener('pointerdown',e=>{e.preventDefault();press(true)});
 ['pointerup','pointerleave','pointercancel'].forEach(x=>$('btn4').addEventListener(x,()=>{if(btnDown)press(false)}));
 $('btn4').addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();press(true)}});
@@ -966,6 +1005,306 @@ function boot(fresh){
 $('reset').addEventListener('click',()=>{const b=$('reset');if(b.dataset.arm){delete b.dataset.arm;b.textContent='Reset the Pi';try{localStorage.removeItem('pilab-v1')}catch(e){}boot(true)}else{b.dataset.arm=1;b.textContent='Click again to wipe everything';setTimeout(()=>{delete b.dataset.arm;b.textContent='Reset the Pi'},3000)}});
 $('theme').addEventListener('click',()=>{const r=document.documentElement;const dark=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;r.dataset.theme=dark?'light':'dark'});
 boot(false);
+window.__S=()=>S;
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ================= "Inside the Pi": explanations + 3D view ================= */
+(function(){
+const BUILTIN=new Set(['cd','echo','pwd','jobs','fg','bg','kill','history','exit','help','clear','su','alias']);
+const S=(f,t,s,d,bad)=>({f,t,s,d,bad:!!bad});
+const SIGTXT={TERM:'Default action: terminate. A program may catch SIGTERM and clean up first.',KILL:'SIGKILL cannot be caught or ignored: the kernel removes the process at once.',STOP:'The scheduler takes the process off the run queue → state T (stopped). It keeps its memory.',CONT:'The stopped process is put back on the run queue and continues where it was.',INT:'SIGINT — the same signal Ctrl+C sends. Default action: terminate.',HUP:'SIGHUP — "the terminal hung up". Default action: terminate.',TSTP:'SIGTSTP — the same signal Ctrl+Z sends: stop the process.'};
+function sigOf(a){let s='TERM';if(a[0]&&a[0].startsWith('-')&&a[0]!=='-l'){s=(typeof parseSig==='function'&&parseSig(a[0]==='-s'?a[1]:a[0]))||'TERM'}return s}
+function procSrc(f){if(/meminfo/.test(f))return['k.mm','memory manager'];if(/cpuinfo|stat$|loadavg|uptime/.test(f))return['k.sched','scheduler / CPU info'];if(/\/\d+\//.test(f))return['k.sched','the task_struct of that process'];return['k.sched','kernel data']}
+const fileCat=['ls','cat','less','more','head','tail','touch','mkdir','rmdir','rm','cp','mv','chmod','chown','stat','file','find','tree','nano','vi','vim','tee'];
+
+const SPEC={
+ ls(a){const dir=a.filter(x=>!x.startsWith('-'))[0]||'.';const l=a.some(x=>/^-.*l/.test(x));
+  return{desc:'ls lists a directory. A directory is just a table of names → inode numbers; the inode holds the file’s owner, permission bits, size and where its data is.',
+   steps:[S('proc','k.vfs',`openat("${dir}")`,'The VFS walks the path one directory at a time and checks your permission bits (r = may list, x = may enter).'),
+    S('k.vfs','hw.sd','ext4: read directory blocks','ext4 finds the directory entries. Recently used blocks are already in the page cache in RAM, so the SD card is often not touched.'),
+    S('k.vfs','proc','getdents64()','The kernel copies the list of names into ls’s memory.'),
+    ...(l?[S('proc','k.vfs','statx() × each file','For -l, ls asks for every inode: type, mode bits (rwx), owner, group, size, time.')]:[])]}},
+ cat(a,t){const fs=a.filter(x=>!x.startsWith('-'));if(!fs.length)return{desc:'cat with no file copies stdin (here: the pipe) to stdout.',steps:[S('proc','hw.cpu','read(0) → write(1)','Copies bytes from fd 0 to fd 1.')]};const f=fs[0];
+  if(/^\/proc/.test(f)||(/\$\$/.test(f))){const[n,w]=procSrc(f);return{desc:'/proc is a virtual filesystem: these “files” do not exist on the SD card. Every read asks the kernel to describe itself.',steps:[S('proc','k.vfs',`openat("${f}")`,'The path is inside /proc, so the VFS hands the request to procfs instead of ext4.'),S(n,'proc','read()',`The text is generated right now from ${w}.`)]}}
+  if(t&&t.r&&/Permission denied/.test(t.r.err||''))return{desc:`cat asked to open ${f}, but the kernel refused: you are not the owner, not in its group, and “others” have no r bit. Try sudo.`,steps:[S('proc','k.vfs',`openat("${f}", O_RDONLY)`,'Permission check: the kernel compares your UID/groups with the file’s owner/group and its rwx bits.'),S('k.vfs','proc','→ -1 EACCES','Permission denied. The file’s data is never read.',true)]};
+  return{desc:'cat opens a file, reads it and writes the bytes to stdout.',steps:[S('proc','k.vfs',`openat("${f}", O_RDONLY)`,'Permission check: the kernel compares your UID/groups with the file’s owner/group and its r bit.'),
+   S('hw.ram','proc','read()','The data comes from the page cache in RAM (or from the SD card the first time it is read).')]}},
+ head(a){return SPEC.grep(a,0,'head')},tail(a){return SPEC.grep(a,0,'tail')},wc(a){return SPEC.grep(a,0,'wc')},sort(a){return SPEC.grep(a,0,'sort')},uniq(a){return SPEC.grep(a,0,'uniq')},cut(a){return SPEC.grep(a,0,'cut')},
+ grep(a,t,n){n=n||'grep';return{desc:`${n} is a filter: it reads text (from a file or from stdin = a pipe), processes it on the CPU and writes the result.`,steps:[S('proc','hw.cpu',`${n}: read() + compute`,`${n} reads its input with read() and does its work in user mode on a CPU core — no kernel help needed for the computation itself.`)]}},
+ tee(a){return{desc:'tee copies stdin to stdout AND to a file.',steps:[S('proc','k.vfs',`write("${a[0]||''}")`,'One copy goes into the file through the VFS…'),S('k.vfs','hw.sd','ext4 write','…and ends up on the SD card.')]}},
+ echo(){return{desc:'echo is a bash builtin: no new process is created; bash itself writes the text.',steps:[]}},
+ pwd(){return{desc:'pwd is a builtin: bash prints its own current working directory (stored in the kernel for each process).',steps:[S('shell','k.vfs','getcwd()','The kernel keeps a “current directory” pointer for every process.')]}},
+ cd(a){return{desc:'cd is a builtin — it must be! A child process cannot change its parent’s directory, so bash changes its own.',steps:[S('shell','k.vfs',`chdir("${a[0]||'~'}")`,'The kernel checks the x bit on every directory in the path and updates bash’s current directory.')]}},
+ mkdir(a){return{desc:'mkdir creates a new directory: a new inode plus a name in the parent directory.',steps:[S('proc','k.vfs',`mkdirat("${a.filter(x=>!x.startsWith('-'))[0]||''}")`,'You need w permission on the parent directory (you are adding a name to it).'),S('k.vfs','hw.sd','ext4: new inode + entry','ext4 writes the change to its journal first, then to the SD card — so a power cut cannot corrupt the tree.')]}},
+ rmdir(a){return{desc:'rmdir removes an empty directory.',steps:[S('proc','k.vfs','unlinkat(AT_REMOVEDIR)','Only empty directories can be removed.'),S('k.vfs','hw.sd','ext4: free inode','The inode is freed.')]}},
+ touch(a){return{desc:'touch creates an empty file, or updates the time stamp of an existing one.',steps:[S('proc','k.vfs','openat(O_CREAT) / utimensat()','Create the inode if missing, otherwise just change its modification time.'),S('k.vfs','hw.sd','ext4 write','Metadata is written through the journal.')]}},
+ rm(a){return{desc:'rm removes a NAME (unlink). The data is freed only when no name and no open file descriptor points to the inode any more.',steps:[S('proc','k.vfs','unlinkat()','You need w permission on the directory, not on the file!'),S('k.vfs','hw.sd','ext4: free blocks','Link count drops to 0 → inode and data blocks are marked free.')]}},
+ cp(a){return{desc:'cp reads the source and writes a brand-new file (new inode, new owner = you).',steps:[S('proc','k.vfs','openat(src) + openat(dst, O_CREAT)','Two files are opened.'),S('hw.ram','proc','read()','Data comes through the page cache.'),S('proc','hw.sd','write()','…and is written to new blocks.')]}},
+ mv(a){return{desc:'mv on the same filesystem only renames: the directory entry moves, the data does not.',steps:[S('proc','k.vfs','renameat()','One atomic operation: no data is copied, so mv of a 1 GB file is instant.'),S('k.vfs','hw.sd','ext4: update entries','Two directory entries change.')]}},
+ chmod(a){return{desc:`chmod ${a[0]||''} changes the 9 permission bits stored in the inode (owner rwx · group rwx · others rwx).`,steps:[S('proc','k.vfs',`fchmodat("${a[1]||''}", ${a[0]||''})`,'Only the file’s owner or root may change its mode.'),S('k.vfs','hw.sd','inode.mode updated','From now on every open/exec checks the new bits.')]}},
+ chown(a){return{desc:'chown changes owner/group. Only root may do this (otherwise users could give away files to dodge quotas).',steps:[S('proc','k.vfs','fchownat()','Needs the CAP_CHOWN capability → root.')]}},
+ stat(a){return{desc:'stat prints the inode’s metadata.',steps:[S('proc','k.vfs','statx()','Everything except the file name lives in the inode.')]}},
+ file(a){return{desc:'file guesses a file’s type by reading its first bytes (“magic numbers”, e.g. \\x7fELF for programs).',steps:[S('proc','k.vfs','openat + read(first bytes)','The kernel does not care about extensions — .sh/.c/.py are just names.')]}},
+ find(a){return{desc:'find walks the directory tree recursively.',steps:[S('proc','k.vfs','getdents64() × many','One directory read per directory; folders you cannot read give “Permission denied”.'),S('k.vfs','hw.sd','ext4 reads','Lots of metadata reads (mostly from cache).')]}},
+ tree(a){return SPEC.find(a)},
+ nano(a){return{desc:'nano is an editor: it reads the whole file into its own memory; nothing changes on disk until you save (Ctrl+S).',steps:[S('proc','k.vfs',`openat("${a[0]||''}") + read()`,'The file is copied into the editor’s RAM.'),S('proc','hw.ram','edit buffer','Your typing changes only the copy in RAM.')]}},
+ vi(a){return SPEC.nano(a)},vim(a){return SPEC.nano(a)},
+ whoami(){return SPEC.id()},groups(){return SPEC.id()},
+ id(){return{desc:'Every process carries credentials (UID, GID, supplementary groups) inside the kernel. Every permission check uses them.',steps:[S('proc','k.sched','getuid() / getgroups()','Read from the process’s struct cred.'),S('proc','k.vfs','read /etc/passwd, /etc/group','Only to turn numbers (1000) into names (pi).')]}},
+ uname(){return{desc:'uname asks the kernel who it is.',steps:[S('proc','k.sched','uname()','Kernel name, release (6.6.51), machine (aarch64 = 64-bit ARM).')]}},
+ hostname(){return SPEC.uname()},
+ sudo(a){return{desc:'sudo is a setuid-root program: whoever starts it, it runs with effective UID 0. It checks /etc/sudoers, then runs your command as root.',steps:[S('proc','k.vfs','read /etc/sudoers','Members of group “sudo” are allowed.'),S('proc','k.sched','setuid(0)','The process’s credentials become root. For UID 0 the kernel skips the rwx checks.')]}},
+ su(){return{desc:'su switches user — it needs the target user’s password (root has none on Raspberry Pi OS).',steps:[]}},
+ ps(a){return{desc:'ps has no secret access to the kernel: it simply reads /proc/<PID>/stat for every process.',steps:[S('proc','k.vfs','openat("/proc/<pid>/stat") × N','One small virtual file per process.'),S('k.sched','proc','task list → text','The kernel describes each task_struct: state (R/S/T/Z), PPID, CPU time, nice value, memory.')]}},
+ pstree(a){return SPEC.ps(a)},top(a){return SPEC.ps(a)},htop(a){return SPEC.ps(a)},pgrep(a){return SPEC.ps(a)},
+ sleep(a){return{desc:`sleep ${a[0]||''} does nothing — efficiently. It blocks in the kernel, so it uses 0 % CPU.`,steps:[S('proc','k.sched','clock_nanosleep()','The scheduler removes the process from the run queue: state S (sleeping) on a timer wait queue.'),S('k.sched','hw.cpu','core is free','The CPU core runs other processes. When the timer interrupt fires, the process becomes runnable again.')]}},
+ yes(a,t){return{desc:'yes prints “y” forever and never waits for anything — a CPU-bound process. It is always runnable (state R).',steps:[S('proc','hw.cpu','user-mode loop','The scheduler gives it time slices on a core. With more hogs than cores they take turns (time sharing).'),...(t&&t.out==='/dev/null'?[S('proc','k.dev','write(1) → /dev/null','The null driver throws the data away.')]:[])]}},
+ kill(a){const sig=sigOf(a);const tgt=a.filter(x=>!x.startsWith('-')||/^-\d+$/.test(x)&&false).pop()||'';
+  return{desc:`kill sends a signal (here SIG${sig}). Despite the name it does not always kill!`,steps:[S('shell','k.sig',`kill(${tgt}, SIG${sig})`,'kill is a builtin. The kernel checks that you own the target (or that you are root).'),S('k.sig','pid:'+tgtPid(tgt),`deliver SIG${sig}`,SIGTXT[sig]||'')]}},
+ killall(a){return{desc:'killall finds processes by NAME (by reading /proc) and signals each one.',steps:[S('proc','k.vfs','scan /proc/*/comm','Find matching processes.'),S('proc','k.sig','kill() × N','One signal per matching process.')]}},
+ pkill(a){return SPEC.killall(a)},
+ jobs(){return{desc:'jobs is a builtin: bash keeps its own table of the processes it started from this terminal.',steps:[]}},
+ fg(){return{desc:'fg brings a job to the foreground: it gets the terminal and bash waits for it.',steps:[S('shell','k.sig','tcsetpgrp() + SIGCONT','The job’s process group now owns the terminal and is resumed.')]}},
+ bg(){return{desc:'bg resumes a stopped job in the background.',steps:[S('shell','k.sig','kill(-pgid, SIGCONT)','State T → R/S. bash does not wait for it.')]}},
+ nice(a){const n=a[0]==='-n'?a[1]:'10';return{desc:`nice starts a program with a lower priority (nice ${n}). Higher nice = “nicer” to others = less CPU when cores are busy.`,steps:[S('proc','k.sched',`setpriority(+${n})`,`The CFS scheduler gives the task a weight of 1024 / 1.25^${n}. CPU time is shared in proportion to weights.`)]}},
+ renice(a){const n=a[a.indexOf('-n')+1]||a[0];return{desc:'renice changes the priority of a running process. Normal users can only make their processes nicer (lower priority).',steps:[S('proc','k.sched',`setpriority(PID, ${n})`,'The scheduler re-weights the task immediately — watch its share of the cores change.'),S('k.sched','hw.cpu','new CPU shares','With more runnable tasks than cores, the nicer task gets far fewer time slices.')]}},
+ free(){return{desc:'free shows how RAM is used. “available” = free + cache that can be dropped.',steps:[S('proc','k.vfs','read /proc/meminfo','Virtual file again.'),S('k.mm','proc','page counters','The memory manager counts page frames (4 KiB each): free, used, cache, swap.')]}},
+ vmstat(){return SPEC.free()},
+ memhog(a,t){const mb=parseInt(a[0])||0;const oom=t&&t.r&&t.r.code===137;
+  return{desc:`memhog asks for ${mb} MB of memory and touches every page so it is really used.`,steps:[S('proc','k.mm',`mmap(${mb} MB)`,'The kernel only reserves virtual address space — no RAM is used yet.'),S('k.mm','hw.ram','page faults → frames','On first write to each 4 KiB page, a page fault happens and the memory manager assigns a real frame of RAM.'),
+   ...(oom?[S('k.mm','proc','OOM killer → SIGKILL','RAM + swap are exhausted. The Out-Of-Memory killer picks the biggest process and kills it. Look in dmesg.',true)]:[])]}},
+ fork_demo(){return{desc:'fork() makes a copy of the running process. It returns twice: 0 in the child, the child’s PID in the parent.',steps:[S('proc','k.sched','fork()','New task_struct + new PID. Memory is shared copy-on-write (copied only when written).'),S('child','k.sched','exit(0)','The child finishes. Until the parent waits, it is a zombie (state Z).'),S('proc','k.sched','wait()','The parent collects the exit status; the kernel deletes the zombie.')]}},
+ zombie_demo(){return{desc:'Here the parent never calls wait(): the finished child stays in the process table as a ZOMBIE.',steps:[S('proc','k.sched','fork()','A child is created.'),S('child','k.sched','exit(0)','The child exits → state Z. Its memory is freed but its PID and exit status remain.'),S('proc','k.sched','sleep(120), no wait()','Only the parent (or init, after the parent dies) can reap the zombie. kill -9 on a zombie does nothing — it is already dead.')]}},
+ pinctrl(a){const pin=a[1]||'';if(a[0]==='set'){const hi=a.includes('dh');const lo=a.includes('dl');
+   return{desc:`pinctrl set ${pin}: configure GPIO${pin}${hi?' as output and drive it HIGH (3.3 V) → LED on':lo?' LOW (0 V) → LED off':''}.`,steps:[S('proc','k.dev','open("/dev/gpiomem") + mmap()','The GPIO controller’s hardware registers are mapped into the process’s memory. Allowed because pi is in group “gpio”.'),S('k.dev','hw.gpio',hi?`GPSET0 |= 1<<${pin}`:lo?`GPCLR0 |= 1<<${pin}`:`GPFSEL: pin mode`,'Writing a single bit into a memory-mapped register changes the voltage on the physical pin.')]}}
+  return{desc:'pinctrl get reads the pin’s mode and level.',steps:[S('proc','k.dev','open("/dev/gpiomem") + mmap()','Map the GPIO registers.'),S('hw.gpio','proc',`read GPLEV0 bit ${pin||'*'}`,'hi = 3.3 V, lo = 0 V. The button pulls GPIO4 to 0 V when pressed (pull-up resistor otherwise keeps it high).')]}},
+ 'raspi-gpio'(a){return SPEC.pinctrl(a)},
+ python3(a){const f=a[0]||'';if(/blink/.test(f))return{desc:'python3 runs blink.py. The script toggles GPIO17 every 0.5 s and sleeps in between.',steps:[S('hw.sd','hw.ram','execve("/usr/bin/python3")','The interpreter is loaded; it then reads blink.py.'),S('proc','k.dev','ioctl(/dev/gpiochip0)','gpiozero asks the GPIO driver for line 17 as an output.'),S('k.dev','hw.gpio','toggle line 17','On / off …'),S('proc','k.sched','sleep(0.5) loop','Most of the time the process sleeps (state S) → almost 0 % CPU.')]};return{desc:'python3 runs a Python script.',steps:[]}},
+ vcgencmd(){return{desc:'vcgencmd talks to the VideoCore GPU firmware, which manages clocks and the temperature sensor.',steps:[S('proc','k.dev','ioctl(/dev/vcio)','A “mailbox” message to the firmware.'),S('k.dev','hw.cpu','SoC sensor','Temperature rises with CPU load; above ~80 °C the firmware throttles the clock.')]}},
+ dmesg(){return{desc:'dmesg prints the kernel’s own log (ring buffer): boot messages, drivers, OOM kills…',steps:[S('proc','k.sched','syslog(READ_ALL)','Needs CAP_SYSLOG → root on this system.')]}},
+ systemctl(){return{desc:'systemctl asks systemd (PID 1) — the first process, parent of all services.',steps:[S('proc','pid:1','D-Bus request','systemd starts, stops and watches services.')]}},
+ uptime(){return{desc:'Load average = average number of runnable (R) tasks over 1, 5 and 15 minutes. On 4 cores, a load of 4 means “fully busy”.',steps:[S('proc','k.vfs','read /proc/loadavg','Computed by the scheduler.')]}},
+ lscpu(){return{desc:'The Pi 4 has a BCM2711 SoC with four ARM Cortex-A72 cores.',steps:[S('proc','k.vfs','read /proc/cpuinfo + /sys','Hardware info collected by the kernel at boot.')]}},
+ df(){return{desc:'df shows free space per mounted filesystem.',steps:[S('proc','k.vfs','statfs()','Per filesystem: block counts.'),S('k.vfs','hw.sd','superblock','Kept in RAM after mount.')]}},
+ lsblk(){return{desc:'Block devices: the SD card (mmcblk0) and its two partitions (boot = FAT, root = ext4).',steps:[S('proc','k.vfs','read /sys/block','The kernel’s device model.')]}},
+ mount(){return SPEC.lsblk()},
+ useradd(){return{desc:'useradd adds a line to /etc/passwd (and a home directory with -m). Users are just numbers to the kernel.',steps:[S('proc','k.vfs','write /etc/passwd','Root only.'),S('k.vfs','hw.sd','ext4 write','')]}},
+ adduser(a){return SPEC.useradd(a)},
+ history(){return{desc:'history is a builtin: bash keeps your previous commands in its memory (and in ~/.bash_history).',steps:[]}},
+ man(){return{desc:'man shows the manual page.',steps:[]}},
+ help(){return{desc:'Lists the commands available in this simulator.',steps:[]}},
+ clear(){return{desc:'clear writes a special escape sequence that tells the terminal to erase the screen.',steps:[]}},
+ exit(){return{desc:'exit ends the shell (here: leaves the root shell).',steps:[]}},
+};
+function tgtPid(t){if(!t)return'';if(String(t).startsWith('%')){const j=typeof jobArg==='function'&&jobArg([t]);return j?j.pid:''}return parseInt(t)||''}
+
+function explainOne(t){
+  let argv=t.argv.slice(),pre=[],name=argv[0];
+  if(name==='sudo'&&argv.length>1){pre=[S('shell','k.sched','fork + execve("/usr/bin/sudo")','sudo starts with effective UID 0 because its file has the setuid bit.'),...SPEC.sudo().steps];argv=argv.slice(1);name=argv[0]}
+  let isPath=name.includes('/');let base=name.split('/').pop();
+  if(isPath&&/\.sh$/.test(base))name='__script';else if(isPath)name=base;
+  const r=t.r||{};const steps=[...pre];
+  if(r.code===127&&/command not found/.test(r.err||''))return{desc:`bash searched every directory in $PATH for a program called “${name}” and found none — so no process was created.`,steps:[S('shell','k.vfs','stat() in each $PATH dir','/usr/local/bin, /usr/bin, /bin … not found.',true)]};
+  const ext=!BUILTIN.has(name)&&!pre.length||(pre.length&&!BUILTIN.has(name));
+  if(isPath&&/Permission denied/.test(r.err||''))return{desc:`The file has no x (execute) permission bit, so the kernel refuses to run it. Fix: chmod u+x ${t.argv[0]}`,steps:[S('shell','k.sched','fork()','bash creates a child…'),S('proc','k.vfs',`execve("${t.argv[0]}")`,'…which asks the kernel to run the file.'),S('k.vfs','proc','→ EACCES','The x bit is missing: execve fails, the child exits with status 126.',true)]};
+  if(ext)steps.push(S('shell','k.sched','fork()','bash clones itself: the kernel creates a new process (new PID, parent = bash). Memory is shared copy-on-write.'),
+    S('hw.sd','hw.ram',`execve("${isPath?t.argv[0].replace(/^sudo /,''):'/usr/bin/'+name}")`,name==='__script'?'The kernel reads the first line “#!/bin/bash” and starts bash to interpret the script, line by line.':`The child replaces itself with the ${name} program: the loader maps its code from the SD card into RAM.`));
+  if(t.redir)steps.push(S('proc','k.vfs',`open("${t.redir}") → dup2(fd, 1)`,`Redirection: before ${name} starts, its fd 1 (stdout) is pointed at ${t.redir} instead of the terminal.`));
+  let sp=SPEC[name]?SPEC[name](argv.slice(1),t):name==='__script'?{desc:'A shell script is a text file of commands. ./script.sh needs the x bit; “bash script.sh” only needs r.',steps:[S('proc','hw.cpu','run each line','Each line may again fork + exec new processes.')]}:{desc:`${name} ran.`,steps:[]};
+  steps.push(...sp.steps);
+  if(r.err&&/Permission denied|not permitted/.test(r.err)&&!steps.some(s=>s.bad)){const k=/kill|renice/.test(name)?(name==='renice'?'k.sched':'k.sig'):'k.vfs';steps.push(S(k,ext?'proc':'shell',/not permitted/.test(r.err)?'→ EPERM':'→ EACCES',r.err.trim().split('\n')[0]+'  — the kernel’s permission check failed.',true))}
+  else if(r.err&&/No such/.test(r.err)&&!steps.some(s=>s.bad))steps.push(S('k.vfs',ext?'proc':'shell','→ ENOENT',r.err.trim().split('\n')[0],true));
+  if(r.long){steps.push(t.bg?S('proc','k.sched','keeps running (&)','With &, bash does not wait: it prints [job] PID and gives the prompt back immediately.'):S('shell','k.sched','wait4() — bash blocks','bash waits for this foreground process. Ctrl+C = SIGINT, Ctrl+Z = SIGTSTP (sent by the terminal driver).'))}
+  else if(ext)steps.push(S('proc','k.sched',`exit(${r.code|0}) → wait4()`,`${name==='__script'?'The script':name} exits; the kernel frees its memory and wakes bash, which reads the exit status ($? = ${r.code|0}).`));
+  if(t.last&&!t.redir&&(r.out||'').trim())steps.push(S(ext?'proc':'shell','tty','write(1, …)','Output goes to fd 1 → the terminal (tty) driver → your screen.'));
+  return{desc:sp.desc,steps};
+}
+function build(line,trace){
+  const steps=[];let desc='';const n=Math.max(1,...trace.map(t=>t.pipeN||1));
+  if(n>1)steps.push(S('shell','k.mm',`pipe() × ${n-1}`,`bash creates ${n-1} pipe(s): small buffers (64 KiB) in kernel memory. ${n} processes run AT THE SAME TIME; each one’s stdout feeds the next one’s stdin.`));
+  trace.forEach((t,i)=>{const e=explainOne(t);if(!desc)desc=e.desc;else if(n>1&&i<3)desc+=' '+e.desc;steps.push(...e.steps.filter(s=>!(n>1&&i>0&&s.s==='pipe()')))});
+  return{title:line,desc,steps};
+}
+
+/* ---------------- panel ---------------- */
+let cur=null,stepIdx=-1,stepT=0;
+const el=id=>document.getElementById(id);
+function show(line,trace){
+  if(!trace.length)return;
+  cur=build(line,trace);stepIdx=-1;stepT=0;
+  el('vtitle').textContent='$ '+cur.title;
+  el('vdesc').textContent=cur.desc;
+  el('vsteps').innerHTML=cur.steps.length?cur.steps.map((s,i)=>`<li data-i="${i}" class="${s.bad?'bad':''}"><code>${esc(s.s)}</code><span>${esc(s.d)}</span><em>${esc(nodeName(s.f))} → ${esc(nodeName(s.t))}</em></li>`).join(''):'<li class="none"><span>No system call needed beyond what bash already has — this is a shell builtin.</span></li>';
+  queue=cur.steps.slice();playing=true;
+}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+const NAMES={shell:'bash','proc':'process',child:'child','k.sched':'Scheduler','k.sig':'Signals','k.mm':'Memory Mgr','k.vfs':'VFS / ext4','k.dev':'Drivers','hw.cpu':'CPU','hw.ram':'RAM','hw.sd':'SD card','hw.gpio':'GPIO pins',tty:'Terminal'};
+function nodeName(n){if(String(n).startsWith('pid:'))return'PID '+n.slice(4);return NAMES[n]||n}
+function keySignal(sig,pid){
+  cur={title:sig==='INT'?'Ctrl+C':'Ctrl+Z',desc:sig==='INT'?'Ctrl+C is not a command: the terminal driver sees the key and sends SIGINT to the foreground process group.':'Ctrl+Z makes the terminal driver send SIGTSTP: the foreground job is STOPPED (state T), not killed. Use fg or bg to continue it.',
+    steps:[S('tty','k.sig',sig==='INT'?'SIGINT':'SIGTSTP','The tty driver translates the key into a signal.'),S('k.sig','pid:'+pid,'deliver','Default action: '+(sig==='INT'?'terminate.':'stop → state T.')),S('k.sched','shell','wait4() returns','bash wakes up and shows the prompt again.')]};
+  el('vtitle').textContent=cur.title;el('vdesc').textContent=cur.desc;
+  el('vsteps').innerHTML=cur.steps.map((s,i)=>`<li data-i="${i}"><code>${s.s}</code><span>${s.d}</span><em>${nodeName(s.f)} → ${nodeName(s.t)}</em></li>`).join('');
+  queue=cur.steps.slice();playing=true;stepIdx=-1;
+}
+let queue=[],playing=false;
+window.VIZ={show,keySignal,replay(){if(cur){queue=cur.steps.slice();stepIdx=-1;playing=true}}};
+el('vreplay').addEventListener('click',()=>VIZ.replay());
+
+/* ---------------- 3D ---------------- */
+const host=el('v3d');
+if(!window.THREE){host.innerHTML='<div class="nogl">3D view needs an internet connection (three.js). The explanations still work.</div>';
+  // still step through the list
+  setInterval(()=>{if(!playing)return;stepIdx++;mark();if(stepIdx>=queue.length)playing=false},900);return}
+const T=THREE;
+const renderer=new T.WebGLRenderer({antialias:true,alpha:false});
+renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
+host.appendChild(renderer.domElement);
+const scene=new T.Scene();scene.background=new T.Color(0x0b1016);
+scene.fog=new T.Fog(0x0b1016,26,48);
+const cam=new T.PerspectiveCamera(42,1,0.1,200);
+let az=-0.22,el3=0.38,dist=18.5;const target=new T.Vector3(-1.1,1.4,0);const fitDist=()=>17*Math.max(1,1.75/cam.aspect);
+function placeCam(){cam.position.set(target.x+dist*Math.sin(az)*Math.cos(el3),target.y+dist*Math.sin(el3),target.z+dist*Math.cos(az)*Math.cos(el3));cam.lookAt(target)}
+scene.add(new T.AmbientLight(0xffffff,0.55));const dl=new T.DirectionalLight(0xffffff,0.8);dl.position.set(5,12,8);scene.add(dl);
+
+function label(text,color,size,bg){const c=document.createElement('canvas');const x=c.getContext('2d');const f=`600 ${size||28}px "JetBrains Mono", monospace`;x.font=f;const w=Math.ceil(x.measureText(text).width)+18;c.width=w;c.height=(size||28)+14;x.font=f;
+  if(bg!==false){x.fillStyle='rgba(8,12,18,0.78)';x.fillRect(0,0,c.width,c.height)}x.fillStyle=color||'#dfe6ee';x.textBaseline='middle';x.fillText(text,9,c.height/2+1);
+  const tex=new T.CanvasTexture(c);tex.minFilter=T.LinearFilter;const s=new T.Sprite(new T.SpriteMaterial({map:tex,depthTest:false,transparent:true}));const k=0.021*((size||28)/28);s.scale.set(c.width*k,c.height*k,1);s.renderOrder=10;return s}
+function layer(y,color,name,sub){const g=new T.Mesh(new T.BoxGeometry(17,0.08,6.4),new T.MeshStandardMaterial({color,transparent:true,opacity:0.22}));g.position.set(0.5,y-0.55,0);scene.add(g);
+  const e=new T.LineSegments(new T.EdgesGeometry(g.geometry),new T.LineBasicMaterial({color,transparent:true,opacity:0.5}));e.position.copy(g.position);scene.add(e);
+  const l=label(name,'#'+new T.Color(color).getHexString(),30,false);l.position.set(-8.2,y-0.2,0);l.center.set(1,0.5);scene.add(l);
+  if(sub){const s=label(sub,'#8fa0b3',20,false);s.position.set(-8.2,y-0.75,0);s.center.set(1,0.5);scene.add(s)}}
+layer(4.2,0x6fa6e8,'USER SPACE','processes');layer(1.6,0xe3b341,'KERNEL','privileged');layer(-1.4,0x4cc38a,'HARDWARE','Raspberry Pi 4');
+// syscall boundary
+const sc=new T.Mesh(new T.PlaneGeometry(17,6.4),new T.MeshBasicMaterial({color:0xf08a4b,transparent:true,opacity:0.05,side:T.DoubleSide}));sc.rotation.x=-Math.PI/2;sc.position.set(0.5,2.95,0);scene.add(sc);
+const scl=label('system call interface','#f08a4b',20,false);scl.position.set(-8.2,2.95,0);scl.center.set(1,0.5);scene.add(scl);
+
+const POS={};const NODES={};
+function box(key,name,x,y,z,w,h,d,color){const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:0.12,roughness:0.6}));m.position.set(x,y,z);scene.add(m);
+  const l=label(name,'#e4eaf1',24);l.position.set(x,y+h/2+0.35,z);scene.add(l);POS[key]=new T.Vector3(x,y,z);NODES[key]=m;return m}
+// kernel
+box('k.sched','Scheduler',-5,1.6,0,2.2,0.7,1.6,0xb07c0c);
+box('k.sig','Signals',-2.2,1.6,0,1.8,0.7,1.6,0xb0570c);
+box('k.mm','Memory Mgr',0.6,1.6,0,2.0,0.7,1.6,0x8a6a12);
+box('k.vfs','VFS / ext4',3.6,1.6,0,2.0,0.7,1.6,0x9a7a20);
+box('k.dev','Drivers',6.6,1.6,0,1.8,0.7,1.6,0x7a6a30);
+// hardware: cores
+const cores=[];for(let i=0;i<4;i++){const m=new T.Mesh(new T.BoxGeometry(0.9,0.5,0.9),new T.MeshStandardMaterial({color:0x1d3a2a,emissive:0x00ff66,emissiveIntensity:0}));m.position.set(-6.3+i*1.05,-1.4,0);scene.add(m);cores.push(m);
+  const l=label('core'+i,'#9fb3a6',18,false);l.position.set(-6.3+i*1.05,-1.95,0.7);scene.add(l)}
+POS['hw.cpu']=new T.Vector3(-4.7,-1.4,0);NODES['hw.cpu']=cores[0];
+const cl=label('CPU  4× Cortex-A72','#e4eaf1',24);cl.position.set(-4.7,-0.75,0);scene.add(cl);
+const tempL=label('44.5 °C','#4cc38a',20);tempL.position.set(-4.7,-1.4,1.3);scene.add(tempL);let tempTxt='';
+// RAM cells
+const ram=[];for(let r=0;r<4;r++)for(let c=0;c<8;c++){const m=new T.Mesh(new T.BoxGeometry(0.36,0.3,0.36),new T.MeshStandardMaterial({color:0x223040,emissive:0x000000}));m.position.set(-0.75+c*0.42,-1.4,-0.75+r*0.5);scene.add(m);ram.push(m)}
+POS['hw.ram']=new T.Vector3(0.7,-1.4,0);NODES['hw.ram']=ram[12];
+const rl=label('RAM 4 GB','#e4eaf1',24);rl.position.set(0.7,-0.75,0);scene.add(rl);
+const ramTxtL={};
+box('hw.sd','SD card (ext4)',3.8,-1.4,0,1.4,0.18,1.0,0x2c68b0);
+// GPIO
+const gp=new T.Mesh(new T.BoxGeometry(2.4,0.25,0.5),new T.MeshStandardMaterial({color:0x222}));gp.position.set(6.6,-1.45,-0.6);scene.add(gp);
+for(let i=0;i<10;i++){const p=new T.Mesh(new T.CylinderGeometry(0.04,0.04,0.35),new T.MeshStandardMaterial({color:0xd4af37,metalness:0.6}));p.position.set(5.6+i*0.22,-1.2,-0.6);scene.add(p)}
+const leds={};[[17,0xff4b3e,5.9],[27,0xffd23e,6.6],[22,0x4bff7a,7.3]].forEach(([pin,c,x])=>{const m=new T.Mesh(new T.SphereGeometry(0.22,20,14),new T.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:0.05,transparent:true,opacity:0.9}));m.position.set(x,-1.15,0.5);scene.add(m);leds[pin]=m;const l=label(''+pin,'#9fb3a6',16,false);l.position.set(x,-1.6,0.95);scene.add(l)});
+const btn=new T.Mesh(new T.CylinderGeometry(0.2,0.2,0.18,20),new T.MeshStandardMaterial({color:0x666}));btn.position.set(7.9,-1.3,0.5);scene.add(btn);
+POS['hw.gpio']=new T.Vector3(6.6,-1.3,0);NODES['hw.gpio']=gp;
+const gl=label('GPIO header','#e4eaf1',24);gl.position.set(6.6,-0.65,0);scene.add(gl);
+// terminal (tty) and shell
+const scr=new T.Mesh(new T.BoxGeometry(1.5,1.0,0.12),new T.MeshStandardMaterial({color:0x111,emissive:0x2a4a33,emissiveIntensity:0.6}));scr.position.set(-7.3,4.5,-1.8);scene.add(scr);
+const sl=label('Terminal (tty)','#e4eaf1',22);sl.position.set(-7.3,5.3,-1.8);scene.add(sl);POS.tty=scr.position.clone();NODES.tty=scr;
+// processes
+const PB={};const STC={R:0x4cc38a,S:0x6fa6e8,T:0xe3b341,Z:0x7c8794};
+function procColor(p){return STC[p.st]||0x6fa6e8}
+function syncProcs(dt){
+  const list=RT.procs.filter(p=>p.pid===SHELL_PID||!p.sys||p.pid===1);
+  const seen=new Set();
+  const users=list.filter(p=>p.pid!==SHELL_PID&&p.pid!==1).sort((a,b)=>a.pid-b.pid);
+  const slot={};users.forEach((p,i)=>slot[p.pid]=i);
+  for(const p of list){seen.add(p.pid);let b=PB[p.pid];
+    if(!b){const m=new T.Mesh(new T.BoxGeometry(0.8,0.6,0.8),new T.MeshStandardMaterial({color:procColor(p),emissive:procColor(p),emissiveIntensity:0.25,transparent:true,opacity:1}));
+      const nm=p.pid===SHELL_PID?'bash':p.pid===1?'systemd':p.cmd.split(' ')[0].replace(/.*\//,'').slice(0,12);
+      const l=label(p.pid+' '+nm,'#e4eaf1',18);scene.add(m);scene.add(l);
+      const par=PB[p.ppid];b=PB[p.pid]={m,l,st:null,born:0};
+      m.position.copy(par?par.m.position:new T.Vector3(-5.6,4.2,1.6));m.scale.setScalar(0.2)}
+    let tx,ty=4.2,tz;
+    if(p.pid===SHELL_PID){tx=-5.6;tz=1.6}else if(p.pid===1){tx=-7.3;tz=1.6}
+    else{const i=slot[p.pid];tx=-3.9+(i%10)*1.25;tz=p.st==='R'?1.6:p.st==='Z'?-2.2:p.st==='T'?-0.3:-1.0;if(i>=10)ty=5.2}
+    b.m.position.x+=(tx-b.m.position.x)*Math.min(1,dt*4);b.m.position.y+=(ty-b.m.position.y)*Math.min(1,dt*4);b.m.position.z+=(tz-b.m.position.z)*Math.min(1,dt*4);
+    const s=b.m.scale.x+(1-b.m.scale.x)*Math.min(1,dt*5);b.m.scale.setScalar(s);
+    if(b.st!==p.st){b.st=p.st;const c=procColor(p);b.m.material.color.setHex(c);b.m.material.emissive.setHex(c);b.m.material.opacity=p.st==='Z'?0.35:1}
+    if(p.st==='R')b.m.rotation.y+=dt*3*(p.cpu/100);else b.m.rotation.y*=0.9;
+    b.l.position.set(b.m.position.x,b.m.position.y+0.62,b.m.position.z);
+  }
+  for(const pid in PB)if(!seen.has(+pid)){const b=PB[pid];b.m.scale.multiplyScalar(0.85);b.m.material.opacity*=0.85;b.l.material.opacity*=0.85;if(b.m.scale.x<0.05){scene.remove(b.m);scene.remove(b.l);delete PB[pid]}}
+}
+const zl=[['running / runnable (R)',1.6,'#4cc38a'],['sleeping (S)',-1.0,'#6fa6e8'],['stopped (T)',-0.3,'#e3b341'],['zombie (Z)',-2.2,'#7c8794']];
+zl.forEach(([t,z,c])=>{const l=label(t,c,16,false);l.position.set(8.4,3.75,z);l.center.set(0,0.5);scene.add(l)});
+// beams: running processes ↔ cores (time slicing)
+const beams=[];for(let i=0;i<4;i++){const g=new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3()]);const ln=new T.Line(g,new T.LineBasicMaterial({color:0x4cc38a,transparent:true,opacity:0.8}));scene.add(ln);beams.push(ln)}
+let sliceT=0,sliceOff=0;
+function syncHw(dt){
+  const hogs=RT.procs.filter(p=>p.st==='R'&&p.cpu>0).sort((a,b)=>a.pid-b.pid);
+  sliceT+=dt;if(sliceT>0.6){sliceT=0;sliceOff++}
+  const total=hogs.reduce((s,p)=>s+p.cpu,0);
+  for(let i=0;i<4;i++){const busy=Math.min(1,Math.max(0,(total-i*100)/100));cores[i].material.emissiveIntensity+=(busy*0.9-cores[i].material.emissiveIntensity)*Math.min(1,dt*5);
+    const ln=beams[i];let p=null;if(hogs.length&&busy>0){p=hogs.length<=4?hogs[i]:hogs[(i+sliceOff)%hogs.length]}
+    if(p&&PB[p.pid]){const a=PB[p.pid].m.position,b=cores[i].position;ln.geometry.setFromPoints([a.clone(),new T.Vector3(b.x,b.y+0.25,b.z)]);ln.visible=true}else ln.visible=false}
+  const t=RT.temp;const tt=t.toFixed(1)+' °C';if(tt!==tempTxt){tempTxt=tt;scene.remove(tempL.__s||tempL);const n=label(tt,t>70?'#f08a4b':'#4cc38a',20);n.position.copy(tempL.position);scene.add(n);tempL.__s&&tempL.__s.material.map.dispose();tempL.__s=n}
+  // RAM: 32 cells ≈ 119 MB each
+  const per=MEM_TOTAL/32;let idx=0;const sys=Math.round(BASE_USED/per);
+  const colors=[];for(let i=0;i<sys;i++)colors.push(0x5a6b7d);
+  for(const p of RT.procs)if(p.big){const n=Math.max(1,Math.round(p.big/per));for(let i=0;i<n;i++)colors.push(0xd2a8ff)}
+  ram.forEach((m,i)=>{const c=colors[i];if(c){m.material.color.setHex(c);m.material.emissive.setHex(c);m.material.emissiveIntensity=0.35}else{m.material.color.setHex(0x223040);m.material.emissiveIntensity=0}});
+  // LEDs
+  for(const pin of[17,27,22]){const g=S_gpio(pin);leds[pin].material.emissiveIntensity=g?1.6:0.05;leds[pin].scale.setScalar(g?1.15:1)}
+  btn.position.y=-1.3-(window.__btnDown?0.08:0);btn.material.color.setHex(window.__btnDown?0xcc3333:0x666666);
+}
+function S_gpio(pin){try{const g=window.__S().gpio[pin];return g&&g.m==='op'&&g.l}catch(e){return 0}}
+// packets
+let pk=null;
+function posOf(n){if(n==='proc'||n==='child'){const last=lastProc();if(last&&PB[last])return PB[last].m.position.clone();return(n==='child'?new T.Vector3(-3.2,4.2,1.2):new T.Vector3(-4.4,4.2,1.6))}
+  if(String(n).startsWith('pid:')){const id=parseInt(n.slice(4));if(PB[id])return PB[id].m.position.clone();return POS['k.sched'].clone()}
+  if(n==='shell')return PB[SHELL_PID]?PB[SHELL_PID].m.position.clone():new T.Vector3(-5.6,4.2,1.6);
+  return(POS[n]||POS['k.sched']).clone()}
+let ghost=null;
+function lastProc(){return window.__vizPid||null}
+function nodeMesh(n){if(n==='shell')return PB[SHELL_PID]&&PB[SHELL_PID].m;if(String(n).startsWith('pid:'))return PB[parseInt(n.slice(4))]&&PB[parseInt(n.slice(4))].m;if(n==='hw.cpu')return cores[0];return NODES[n]}
+function startStep(s){
+  const a=posOf(s.f),b=posOf(s.t);const col=s.bad?0xff5b4e:0xffb36b;
+  const m=new T.Mesh(new T.SphereGeometry(0.2,16,12),new T.MeshBasicMaterial({color:col}));const glow=new T.Mesh(new T.SphereGeometry(0.42,16,12),new T.MeshBasicMaterial({color:col,transparent:true,opacity:0.25}));m.add(glow);
+  const l=label(s.s.length>34?s.s.slice(0,33)+'…':s.s,s.bad?'#ff8a80':'#ffd9b8',22);
+  const ctrl=a.clone().lerp(b,0.5);ctrl.y+=1.2+a.distanceTo(b)*0.08;
+  const curve=new T.QuadraticBezierCurve3(a,ctrl,b);
+  const tube=new T.Mesh(new T.TubeGeometry(curve,30,0.025,6,false),new T.MeshBasicMaterial({color:col,transparent:true,opacity:0.55}));
+  scene.add(m);scene.add(l);scene.add(tube);
+  // ghost process for short-lived commands
+  if((s.f==='proc'||s.t==='proc')&&!lastProc()&&!ghost){const g=new T.Mesh(new T.BoxGeometry(0.7,0.5,0.7),new T.MeshStandardMaterial({color:0x6fa6e8,transparent:true,opacity:0.6,emissive:0x6fa6e8,emissiveIntensity:0.3}));g.position.set(-4.4,4.2,1.6);scene.add(g);ghost=g}
+  pk={m,l,tube,curve,t:0,dur:1.1,s};
+}
+function endStep(){if(!pk)return;const tm=nodeMesh(pk.s.t);if(tm&&tm.material&&tm.material.emissive){tm.userData.flash=1}
+  scene.remove(pk.m);scene.remove(pk.l);const tube=pk.tube;setTimeout(()=>{scene.remove(tube);tube.geometry.dispose()},1200);pk.l.material.map.dispose();pk=null}
+function mark(){document.querySelectorAll('#vsteps li').forEach(li=>{const i=+li.dataset.i;li.classList.toggle('on',i===stepIdx);li.classList.toggle('past',i<stepIdx)});
+  const on=document.querySelector('#vsteps li.on');if(on){const box=el('vsteps');const top=on.offsetTop-box.offsetTop;if(top<box.scrollTop||top>box.scrollTop+box.clientHeight-60)box.scrollTop=top-20}}
+function stepper(dt){
+  if(pk){pk.t+=dt/pk.dur;const p=pk.curve.getPoint(Math.min(1,pk.t));pk.m.position.copy(p);pk.l.position.set(p.x,p.y+0.55,p.z);if(pk.t>=1)endStep()}
+  else if(playing){stepIdx++;if(stepIdx<queue.length){startStep(queue[stepIdx]);mark()}else{playing=false;mark();if(ghost){const g=ghost;ghost=null;let k=1;const f=()=>{k*=0.85;g.material.opacity=0.6*k;g.scale.setScalar(k);if(k>0.05)requestAnimationFrame(f);else scene.remove(g)};f()}}}
+  for(const k in NODES){const m=NODES[k];if(m.userData.flash){m.userData.flash*=Math.pow(0.1,dt);m.material.emissiveIntensity=0.12+m.userData.flash*1.2;if(m.userData.flash<0.02){m.userData.flash=0;m.material.emissiveIntensity=0.12}}}
+}
+// controls
+let drag=null;const cv=renderer.domElement;
+cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,az,el:el3};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!drag)return;az=drag.az-(e.clientX-drag.x)*0.006;el3=Math.max(0.05,Math.min(1.35,drag.el+(e.clientY-drag.y)*0.005));placeCam()});
+cv.addEventListener('pointerup',()=>drag=null);
+cv.addEventListener('wheel',e=>{e.preventDefault();dist=Math.max(9,Math.min(36,dist*(1+Math.sign(e.deltaY)*0.08)));placeCam()},{passive:false});
+el('vview').addEventListener('click',()=>{az=-0.22;el3=0.38;dist=fitDist();placeCam()});
+function resize(){const w=host.clientWidth,h=host.clientHeight;renderer.setSize(w,h,false);renderer.domElement.style.width=w+'px';renderer.domElement.style.height=h+'px';cam.aspect=w/h;
+  dist=fitDist();cam.updateProjectionMatrix();placeCam()}
+new ResizeObserver(resize).observe(host);resize();
+let lastT=performance.now();
+function loop(now){const dt=Math.min(0.05,(now-lastT)/1000);lastT=now;
+  if(host.getBoundingClientRect().bottom>0&&host.getBoundingClientRect().top<innerHeight){syncProcs(dt);syncHw(dt);stepper(dt);if(!drag&&!playing&&!pk){}renderer.render(scene,cam)}
+  requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+})();
 </script>
 </body>
 </html>
