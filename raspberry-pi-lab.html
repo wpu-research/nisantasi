@@ -1,0 +1,971 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pi Terminal Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#E8ECF1;--surface:#F6F8FA;--sunk:#DCE2E9;--ink:#111A26;--muted:#536174;--line:#C3CCD7;
+  --accent:#C4561B;--accent-soft:#F4DCCB;--on-accent:#fff;--ok:#1E8655;--info:#2C68B0;--warn:#B07C0C;
+  --term-bg:#0E141B;--term-ink:#D6DEE7;--board:#1F6B45;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0F151C;--surface:#17202A;--sunk:#0B1016;--ink:#E4EAF1;--muted:#93A1B2;--line:#2A3644;
+  --accent:#F08A4B;--accent-soft:#3A2416;--on-accent:#1A0D05;--ok:#4CC38A;--info:#6FA6E8;--warn:#E3B341;
+  --term-bg:#070B10;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F151C;--surface:#17202A;--sunk:#0B1016;--ink:#E4EAF1;--muted:#93A1B2;--line:#2A3644;
+  --accent:#F08A4B;--accent-soft:#3A2416;--on-accent:#1A0D05;--ok:#4CC38A;--info:#6FA6E8;--warn:#E3B341;
+  --term-bg:#070B10;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+.wrap{max-width:1440px;margin:0 auto;padding-inline:16px;padding-block:18px 40px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-bottom:14px}
+h1{font:800 clamp(22px,3vw,32px)/1.1 "Bricolage Grotesque",sans-serif;margin:0}
+h1 small{display:block;font:500 13px "IBM Plex Sans";color:var(--muted);margin-top:6px;letter-spacing:.02em}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;cursor:pointer}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:6px 12px;font-size:13px}
+.btn:hover{border-color:var(--accent)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;align-items:start}
+@media (max-width:980px){.grid{grid-template-columns:1fr}}
+/* terminal */
+.term{background:var(--term-bg);color:var(--term-ink);border-radius:12px;border:1px solid #000;
+  font:13.5px/1.45 "JetBrains Mono",ui-monospace,monospace;height:calc(100vh - 130px);min-height:440px;
+  display:flex;flex-direction:column;overflow:hidden;position:relative}
+.tbar{display:flex;align-items:center;gap:7px;padding:8px 12px;background:#1A222C;color:#8FA0B3;font-size:12px}
+.tbar i{width:11px;height:11px;border-radius:50%;display:inline-block}
+.tbar .t{margin-left:8px}
+#screen{flex:1;overflow-y:auto;padding:10px 12px;white-space:pre-wrap;word-break:break-word;cursor:text}
+#inline{display:flex}
+#inline .p{white-space:pre}
+#cmd{flex:1;background:transparent;border:0;outline:0;color:inherit;font:inherit;padding:0;caret-color:#7EE787;min-width:0}
+.c31{color:#FF7B72}.c32{color:#7EE787}.c33{color:#E3B341}.c34{color:#79C0FF}.c35{color:#D2A8FF}.c36{color:#56D4DD}.c90{color:#6E7B8B}.b{font-weight:600}.inv{background:#D6DEE7;color:#0E141B}
+#editor{position:absolute;inset:34px 0 0 0;background:var(--term-bg);display:flex;flex-direction:column}
+#editor .eh{background:#D6DEE7;color:#0E141B;text-align:center;padding:2px}
+#editor textarea{flex:1;background:transparent;color:var(--term-ink);border:0;outline:0;resize:none;font:inherit;padding:8px 12px}
+#editor .ef{padding:4px 12px;color:#8FA0B3;font-size:12px}
+/* side */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+.card h2{font:700 15px "Bricolage Grotesque",sans-serif;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center}
+.card h2 span{font:500 12px "IBM Plex Sans";color:var(--muted)}
+.board{background:var(--board);border-radius:10px;padding:12px;color:#E8F5EC;display:grid;grid-template-columns:1fr auto;gap:10px;position:relative}
+.chip{background:#222;border:1px solid #555;border-radius:4px;padding:6px 8px;font:600 11px "JetBrains Mono";color:#ccc;text-align:center}
+.leds{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.led{display:flex;flex-direction:column;align-items:center;font:11px "JetBrains Mono";gap:3px}
+.led b{width:22px;height:22px;border-radius:50%;border:2px solid rgba(0,0,0,.4);background:#3b1a1a;transition:.08s}
+.led.r.on b{background:#ff4b3e;box-shadow:0 0 16px 4px #ff4b3e}
+.led.y.on b{background:#ffd23e;box-shadow:0 0 16px 4px #ffd23e}
+.led.g.on b{background:#4bff7a;box-shadow:0 0 16px 4px #4bff7a}
+.led.y b{background:#3b351a}.led.g b{background:#1a3b22}
+#btn4{width:38px;height:38px;border-radius:50%;border:3px solid #111;background:#555;color:#fff;font:600 10px "JetBrains Mono";touch-action:none;user-select:none}
+#btn4.down{background:#c33;transform:scale(.94)}
+.stats{display:grid;grid-template-columns:auto 1fr auto;gap:5px 8px;font:12px "JetBrains Mono";margin-top:12px;align-items:center}
+.bar{height:9px;background:var(--sunk);border-radius:5px;overflow:hidden}
+.bar>div{height:100%;background:var(--info);width:0;transition:width .4s}
+.bar.hot>div{background:var(--accent)}
+.ptable{font:12px/1.5 "JetBrains Mono";width:100%;border-collapse:collapse}
+.ptable td,.ptable th{padding:1px 4px;text-align:left;white-space:nowrap}
+.ptable th{color:var(--muted);font-weight:600;border-bottom:1px solid var(--line)}
+.ptable td.cmd{overflow:hidden;text-overflow:ellipsis;max-width:150px}
+.st-R{color:var(--ok)}.st-T{color:var(--warn)}.st-Z{color:var(--accent);font-weight:600}
+.labs details{border-top:1px solid var(--line);padding:8px 0}
+.labs details:first-of-type{border-top:0}
+.labs summary{cursor:pointer;font-weight:600;list-style:none;display:flex;gap:8px;align-items:baseline}
+.labs summary::-webkit-details-marker{display:none}
+.labs .n{font:600 12px "JetBrains Mono";color:var(--muted);min-width:22px}
+.labs .done .n{color:var(--ok)}
+.labs .chk{margin-left:auto;font-size:13px;color:var(--muted)}
+.labs .done .chk{color:var(--ok)}
+.labs p{margin:6px 0 6px 30px;font-size:13.5px;color:var(--muted)}
+.labs ol{margin:4px 0 4px 30px;padding-left:16px;font-size:13.5px}
+.labs li{margin:3px 0}
+code.run{font:12.5px "JetBrains Mono";background:var(--sunk);border:1px solid var(--line);border-radius:5px;padding:0 5px;cursor:pointer;white-space:nowrap}
+code.run:hover{border-color:var(--accent);color:var(--accent)}
+.q{margin:6px 0 2px 30px;font-size:13px;border-left:3px solid var(--accent);padding-left:8px}
+.progress{height:6px;background:var(--sunk);border-radius:3px;overflow:hidden;margin-bottom:8px}
+.progress div{height:100%;background:var(--ok);width:0;transition:width .4s}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ok);color:#fff;padding:8px 16px;border-radius:8px;font-weight:600;opacity:0;transition:.3s;pointer-events:none;z-index:9}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Raspberry Pi Terminal Lab<small>ESOF301 Operating Systems · Nişantaşı University · a simulated Raspberry Pi 4 running Raspberry Pi OS</small></h1>
+  <div class="tools">
+    <button class="btn" id="theme">Theme</button>
+    <button class="btn" id="reset">Reset the Pi</button>
+  </div>
+</header>
+<div class="grid">
+  <section class="term" aria-label="Terminal">
+    <div class="tbar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><span class="t" id="ttitle">pi@raspberrypi: ~</span></div>
+    <div id="screen"><div id="out"></div><div id="inline"><span class="p" id="prompt"></span><input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="command"></div></div>
+    <div id="editor" hidden><div class="eh" id="ehead">GNU nano 7.2</div><textarea id="etext" spellcheck="false"></textarea><div class="ef">^S Save &nbsp; ^X Exit &nbsp; (Esc also exits)</div></div>
+  </section>
+  <aside>
+    <div class="card">
+      <h2>Board <span>GPIO header</span></h2>
+      <div class="board">
+        <div class="leds">
+          <div class="led r" id="led17"><b></b>GPIO17</div>
+          <div class="led y" id="led27"><b></b>GPIO27</div>
+          <div class="led g" id="led22"><b></b>GPIO22</div>
+          <div class="led"><button id="btn4" title="Hold to press (GPIO4, pull-up)">BTN</button>GPIO4</div>
+        </div>
+        <div class="chip">BCM2711<br>4× A72</div>
+      </div>
+      <div class="stats" id="stats"></div>
+    </div>
+    <div class="card">
+      <h2>Processes <span>live · like top</span></h2>
+      <div style="overflow-x:auto"><table class="ptable" id="ptable"></table></div>
+    </div>
+    <div class="card labs">
+      <h2>Lab sheets <span id="score">0 / 10</span></h2>
+      <div class="progress"><div id="pbar"></div></div>
+      <div id="labs"></div>
+    </div>
+  </aside>
+</div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+"use strict";
+/* ================= state ================= */
+const HOST='raspberrypi';
+const GROUPS={pi:['pi','adm','dialout','cdrom','sudo','audio','video','plugdev','games','users','input','render','netdev','gpio','i2c','spi'],root:['root']};
+const MEM_TOTAL=3796, SWAP_TOTAL=512, BASE_USED=410;
+const T0=Date.now()-(3*3600+17*60)*1000; // boot time
+let S; // persistent state
+const RT={procs:[],jobs:[],nextJob:1,fg:null,busy:false,histIdx:-1,load:[0.08,0.05,0.01],temp:44.5,notices:[]};
+
+function F(content,mode=0o644,owner='root',group){return{t:'f',mode,owner,group:group||owner,c:content,m:Date.now()-86400e3*5}}
+function D(kids,mode=0o755,owner='root',group){return{t:'d',mode,owner,group:group||owner,k:kids||{},m:Date.now()-86400e3*5}}
+function defaultFS(){
+  const P=(c,m=0o644)=>F(c,m,'pi');
+  return D({
+    bin:D({bash:F('\x7fELF bash',0o755),ls:F('\x7fELF ls',0o755),ps:F('\x7fELF ps',0o755),cat:F('\x7fELF cat',0o755)}),
+    boot:D({firmware:D({'config.txt':F('# Raspberry Pi config\ndtparam=audio=on\ncamera_auto_detect=1\ndisplay_auto_detect=1\narm_64bit=1\ndtoverlay=vc4-kms-v3d\nmax_framebuffers=2\n'),'cmdline.txt':F('console=serial0,115200 console=tty1 root=PARTUUID=4e639091-02 rootfstype=ext4 fsck.repair=yes rootwait\n')})}),
+    dev:D({null:F('',0o666),zero:F('',0o666),random:F('',0o666),tty1:F('',0o620),mmcblk0:F('',0o660,'root','disk'),mmcblk0p1:F('',0o660,'root','disk'),mmcblk0p2:F('',0o660,'root','disk'),gpiomem:F('',0o660,'root','gpio')}),
+    etc:D({
+      hostname:F(HOST+'\n'),
+      hosts:F('127.0.0.1\tlocalhost\n127.0.1.1\t'+HOST+'\n'),
+      passwd:F('root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\nwww-data:x:33:33:www-data:/var/www:/usr/sbin/nologin\nsystemd-network:x:998:998:systemd Network Management:/:/usr/sbin/nologin\npi:x:1000:1000:,,,:/home/pi:/bin/bash\n'),
+      group:F('root:x:0:\nadm:x:4:pi\nsudo:x:27:pi\ngpio:x:997:pi\npi:x:1000:\n'),
+      shadow:F('root:*:19800:0:99999:7:::\npi:$y$j9T$Xk3wQx1rRb8sKqZ0m.Ld/1$gq8nB0t8C4F2bJ0u0tTqH9Xz9y5yV3m1uQe7p2r9wF6:19800:0:99999:7:::\n',0o640,'root','shadow'),
+      'os-release':F('PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"\nNAME="Debian GNU/Linux"\nVERSION_ID="12"\nVERSION="12 (bookworm)"\nID=debian\nHOME_URL="https://www.raspberrypi.com/"\n'),
+      fstab:F('proc            /proc           proc    defaults          0       0\nPARTUUID=4e639091-01  /boot/firmware  vfat    defaults          0       2\nPARTUUID=4e639091-02  /               ext4    defaults,noatime  0       1\n'),
+      sudoers:F('root ALL=(ALL:ALL) ALL\n%sudo ALL=(ALL:ALL) ALL\n',0o440)
+    }),
+    home:D({pi:D({
+      '.bashrc':P('# ~/.bashrc\nalias ll="ls -l"\nexport PS1="\\u@\\h:\\w\\$ "\n'),
+      Documents:D({},0o755,'pi'),
+      'os-lab':D({
+        'README.txt':P('ESOF301 OS LAB FILES\n====================\nhello.sh      a tiny shell script (is it executable?)\nfork_demo     compiled C program: fork() + wait()\nzombie_demo   compiled C program: fork() WITHOUT wait()\nmemhog        allocates memory:  ./memhog <MB>\nblink.py      blinks the LED on GPIO17\ncpu_hog.c     source of a CPU-bound loop (like `yes`)\n'),
+        'hello.sh':P('#!/bin/bash\n# My first script\necho "Hello from $USER on $(hostname)!"\necho "My PID is $$"\nuname -m\n'),
+        'fork_demo':F('\x7fELF fork_demo',0o755,'pi'),
+        'zombie_demo':F('\x7fELF zombie_demo',0o755,'pi'),
+        'memhog':F('\x7fELF memhog',0o755,'pi'),
+        'fork_demo.c':P('#include <stdio.h>\n#include <unistd.h>\n#include <sys/wait.h>\n\nint main(void) {\n    printf("Parent process: PID %d (PPID %d)\\n", getpid(), getppid());\n    pid_t pid = fork();\n    if (pid == 0) {                 /* child */\n        printf("[child ] my PID is %d, my parent is %d\\n", getpid(), getppid());\n        return 0;\n    }\n    printf("[parent] my child has PID %d\\n", pid);\n    int status;\n    wait(&status);                  /* reap the child */\n    printf("[parent] child exited with status %d\\n", WEXITSTATUS(status));\n    return 0;\n}\n'),
+        'zombie_demo.c':P('#include <stdio.h>\n#include <unistd.h>\n\nint main(void) {\n    pid_t pid = fork();\n    if (pid == 0) {\n        printf("[child ] PID %d exiting now\\n", getpid());\n        return 0;                   /* child exits immediately */\n    }\n    printf("[parent] PID %d forked %d and will NOT call wait()\\n", getpid(), pid);\n    sleep(120);                     /* child stays a zombie */\n    return 0;\n}\n'),
+        'cpu_hog.c':P('int main(void) {\n    volatile unsigned long x = 0;\n    for (;;) x++;      /* never blocks: always RUNNABLE */\n}\n'),
+        'blink.py':P('#!/usr/bin/env python3\nfrom gpiozero import LED\nfrom time import sleep\n\nled = LED(17)\nprint("Blinking GPIO17 - press Ctrl+C to stop")\nwhile True:\n    led.toggle()\n    sleep(0.5)\n')
+      },0o755,'pi')
+    },0o755,'pi')}),
+    lib:D({}),
+    proc:D({},0o555),
+    root:D({'.bashrc':F('# root bashrc\n',0o644),'secret.txt':F('Only root can read this. Well done.\n',0o600)},0o700),
+    sys:D({class:D({thermal:D({thermal_zone0:D({temp:F('')})})})}),
+    tmp:D({},0o1777),
+    usr:D({bin:D({python3:F('\x7fELF python3',0o755),nano:F('\x7fELF nano',0o755)}),share:D({})}),
+    var:D({log:D({syslog:F('',0o640,'root','adm'),'auth.log':F('',0o640,'root','adm')})})
+  });
+}
+function freshState(){return{fs:defaultFS(),user:'pi',cwd:'/home/pi',hist:[],ev:{},done:{},dmesg:[],gpio:{17:{m:'ip',l:0},27:{m:'ip',l:0},22:{m:'ip',l:0},4:{m:'ip',l:1,pull:'pu'}}}}
+function save(){try{localStorage.setItem('pilab-v1',JSON.stringify(S))}catch(e){}}
+function load(){try{const j=localStorage.getItem('pilab-v1');if(j)return JSON.parse(j)}catch(e){}return null}
+
+/* ================= helpers ================= */
+const ESC='\x1b[';
+const col=(c,s)=>ESC+c+'m'+s+ESC+'0m';
+const pad=(s,n)=>String(s).padStart(n), rpad=(s,n)=>String(s).padEnd(n);
+const now=()=>Date.now();
+const euser=()=>RT.euser||S.user;
+const home=u=>u==='root'?'/root':'/home/'+u;
+function norm(p){
+  if(p==='~'||p.startsWith('~/'))p=home(S.user)+p.slice(1);
+  if(!p.startsWith('/'))p=S.cwd+'/'+p;
+  const out=[];for(const x of p.split('/')){if(!x||x==='.')continue;if(x==='..')out.pop();else out.push(x)}
+  return '/'+out.join('/');
+}
+function split(abs){const i=abs.lastIndexOf('/');return[abs.slice(0,i)||'/',abs.slice(i+1)]}
+function procFiles(){
+  const k={cpuinfo:1,meminfo:1,uptime:1,loadavg:1,version:1,stat:1};
+  for(const p of RT.procs)k[p.pid]='d';
+  return k;
+}
+function get(abs){
+  if(abs==='/proc'||abs.startsWith('/proc/'))return procNode(abs);
+  if(abs==='/sys/class/thermal/thermal_zone0/temp')return F(Math.round(RT.temp*1000)+'\n',0o444);
+  let n=S.fs;if(abs==='/')return n;
+  for(const x of abs.slice(1).split('/')){if(!n||n.t!=='d')return null;n=n.k[x]}
+  return n||null;
+}
+function procNode(abs){
+  const parts=abs.split('/').filter(Boolean);
+  if(parts.length===1){const kids={};for(const[k,v]of Object.entries(procFiles()))kids[k]=v==='d'?D({},0o555):F('',0o444);return D(kids,0o555)}
+  const a=parts[1];
+  const gen={cpuinfo:cpuinfo,meminfo:meminfo,uptime:()=>{const u=(now()-T0)/1000;return u.toFixed(2)+' '+(u*3.6).toFixed(2)+'\n'},loadavg:()=>RT.load.map(x=>x.toFixed(2)).join(' ')+' '+runq()+'/'+(RT.procs.length+120)+' '+(S.lastPid||1300)+'\n',version:()=>'Linux version 6.6.51+rpt-rpi-v8 (gcc 12.2.0) #1 SMP PREEMPT Debian 1:6.6.51-1+rpt3\n',stat:()=>'cpu  '+Math.round(cpuTicks())+' 0 1032 98231 61 0 21 0 0 0\n'};
+  if(parts.length===2&&gen[a])return F(gen[a](),0o444);
+  const p=RT.procs.find(x=>x.pid==a);if(!p)return null;
+  const files={status:()=>`Name:\t${p.cmd.split(' ')[0].replace(/.*\//,'')}\nState:\t${p.st} (${stName(p.st)})\nPid:\t${p.pid}\nPPid:\t${p.ppid}\nUid:\t${p.user==='root'?0:1000}\nVmRSS:\t${p.mem} kB\nThreads:\t1\nvoluntary_ctxt_switches:\t${p.vcs|0}\nnonvoluntary_ctxt_switches:\t${p.nvcs|0}\n`,cmdline:()=>p.st==='Z'?'':p.cmd.replace(/ /g,'\0')+'\n',stat:()=>`${p.pid} (${p.cmd.split(' ')[0]}) ${p.st} ${p.ppid} ${p.pid} ${p.pid} 0 -1 4194560 0 0 0 0 ${Math.round(p.cpuT*100)} 0 0 0 20 ${p.nice} 1 0\n`};
+  if(parts.length===2)return D(Object.fromEntries(Object.keys(files).map(f=>[f,F('',0o444,p.user)])),0o555,p.user);
+  if(parts.length===3&&files[parts[2]])return F(files[parts[2]](),0o444,p.user);
+  return null;
+}
+function stName(s){return{R:'running',S:'sleeping',T:'stopped',Z:'zombie'}[s]}
+function cpuinfo(){let s='';for(let i=0;i<4;i++)s+=`processor\t: ${i}\nBogoMIPS\t: 108.00\nFeatures\t: fp asimd evtstrm crc32 cpuid\nCPU implementer\t: 0x41\nCPU architecture: 8\nCPU part\t: 0xd08\n\n`;return s+'Hardware\t: BCM2835\nRevision\t: c03114\nSerial\t\t: 10000000a1b2c3d4\nModel\t\t: Raspberry Pi 4 Model B Rev 1.4\n'}
+function memUsed(){return BASE_USED+RT.procs.reduce((a,p)=>a+(p.big||0),0)}
+function meminfo(){const u=memUsed(),sw=Math.max(0,u-(MEM_TOTAL-120));const used=Math.min(u,MEM_TOTAL-120);const free=MEM_TOTAL-used-620>0?MEM_TOTAL-used-620:40;
+  return `MemTotal:       ${MEM_TOTAL*1024} kB\nMemFree:        ${free*1024} kB\nMemAvailable:   ${(MEM_TOTAL-used)*1024} kB\nBuffers:          61440 kB\nCached:          573440 kB\nSwapTotal:       ${SWAP_TOTAL*1024} kB\nSwapFree:        ${(SWAP_TOTAL-sw)*1024} kB\n`}
+function cpuTicks(){return RT.procs.reduce((a,p)=>a+p.cpuT*100,2210)}
+function runq(){return RT.procs.filter(p=>p.st==='R').length}
+function groupsOf(u){return GROUPS[u]||[u,'users']}
+function can(n,bit){
+  const u=euser();
+  if(u==='root')return bit!==1||n.t==='d'||!!(n.mode&0o111);
+  if(n.owner===u)return!!((n.mode>>6)&bit);
+  if(groupsOf(u).includes(n.group))return!!((n.mode>>3)&bit);
+  return!!(n.mode&bit);
+}
+function modeStr(n){const t=n.t==='d'?'d':'-';let s='';const m=n.mode;for(const sh of[6,3,0]){s+=(m>>sh&4?'r':'-')+(m>>sh&2?'w':'-')+(m>>sh&1?'x':'-')}if(m&0o1000)s=s.slice(0,8)+(m&1?'t':'T');return t+s}
+function fdate(t){const d=new Date(t);return d.toLocaleString('en-US',{month:'short'})+' '+pad(d.getDate(),2)+' '+pad(d.getHours(),2).replace(' ','0')+':'+String(d.getMinutes()).padStart(2,'0')}
+function writeFile(path,txt,append){
+  const abs=norm(path);
+  if(abs==='/dev/null')return null;
+  if(abs.startsWith('/proc')||abs.startsWith('/sys'))return'Permission denied';
+  const n=get(abs);
+  if(n){if(n.t==='d')return'Is a directory';if(!can(n,2))return'Permission denied';n.c=append?n.c+txt:txt;n.m=now();return null}
+  const[dir,name]=split(abs);const d=get(dir);
+  if(!d||d.t!=='d')return'No such file or directory';
+  if(!can(d,2))return'Permission denied';
+  d.k[name]=F(txt,0o644,euser(),euser()==='root'?'root':euser());return null;
+}
+
+/* ================= terminal output ================= */
+const $=id=>document.getElementById(id);
+const outEl=$('out'),screen=$('screen'),cmdEl=$('cmd');
+function html(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function ansi(s){
+  const parts=s.split('\x1b[');let res=html(parts[0]),open=false;
+  for(const part of parts.slice(1)){const m=part.match(/^([\d;]*)m/);if(!m){res+=html(part);continue}
+    if(open){res+='</span>';open=false}
+    const codes=m[1].split(';').filter(c=>c&&c!=='0');
+    if(codes.length){res+='<span class="'+codes.map(c=>c==='1'?'b':c==='7'?'inv':'c'+c).join(' ')+'">';open=true}
+    res+=html(part.slice(m[0].length))}
+  return res+(open?'</span>':'');
+}
+function print(s){if(s===''||s==null)return;const d=document.createElement('div');d.innerHTML=ansi(s.replace(/\n$/,''));outEl.appendChild(d);trim();screen.scrollTop=screen.scrollHeight}
+function trim(){while(outEl.childNodes.length>1500)outEl.removeChild(outEl.firstChild)}
+function promptStr(){const u=S.user,w=S.cwd===home(u)?'~':S.cwd.startsWith(home(u)+'/')?'~'+S.cwd.slice(home(u).length):S.cwd;
+  return col(u==='root'?'1;31':'1;32',u+'@'+HOST)+':'+col('1;34',w)+(u==='root'?'# ':'$ ')}
+function showPrompt(){$('prompt').innerHTML=ansi(promptStr());$('inline').style.opacity='1';$('ttitle').textContent=S.user+'@'+HOST+': '+S.cwd.replace(home(S.user),'~');screen.scrollTop=screen.scrollHeight}
+
+/* ================= processes ================= */
+function newPid(){S.lastPid=(S.lastPid||1300)+1+Math.floor(Math.random()*3);return S.lastPid}
+function sysProcs(){
+  const mk=(pid,ppid,user,cmd,mem)=>({pid,ppid,user,cmd,st:'S',nice:0,cpu:0,cpuT:Math.random()*3,mem,start:T0,sys:true,kind:'sys'});
+  return[mk(1,0,'root','/sbin/init splash',11232),mk(2,0,'root','[kthreadd]',0),mk(14,2,'root','[ksoftirqd/0]',0),mk(147,1,'root','/lib/systemd/systemd-journald',23040),
+    mk(412,1,'root','/usr/sbin/cron -f',2944),mk(431,1,'avahi','avahi-daemon: running [raspberrypi.local]',3712),mk(498,1,'root','sshd: /usr/sbin/sshd -D',7808),
+    mk(611,1,'root','/sbin/agetty -o -p -- \\u --noclear - linux',1536),mk(1021,498,'pi','-bash',4864)];
+}
+const SHELL_PID=1021;
+function spawn(o){const p=Object.assign({pid:newPid(),ppid:SHELL_PID,user:euser(),st:'S',nice:0,cpu:0,cpuT:0,mem:1800,start:now(),vcs:0,nvcs:0},o);RT.procs.push(p);return p}
+function procByPid(pid){return RT.procs.find(p=>p.pid===pid)}
+function exitProc(p,how){ // how: 'done'|'Terminated'|'Killed'|'Interrupt'
+  if(!RT.procs.includes(p))return;
+  if(p.kind==='blink'){setPin(17,0);if(how==='Interrupt')asyncPrint('^CKeyboardInterrupt — LED released, GPIO cleaned up');}
+  if(p.kind==='zchild'&&p.st!=='Z'){p.st='Z';p.cmd='[zombie_demo] <defunct>';p.mem=0;p.cpu=0;
+    const par=procByPid(p.ppid);if(par&&par.kind==='zparent'&&!par.reaps){return} } // stays as zombie
+  RT.procs.splice(RT.procs.indexOf(p),1);
+  // children: zombies are reaped by init, others are re-parented to init (pid 1)
+  for(const c of RT.procs.filter(c=>c.ppid===p.pid)){
+    if(c.st==='Z'){RT.procs.splice(RT.procs.indexOf(c),1);ev('zombie_reaped')}else c.ppid=1;
+  }
+  const j=RT.jobs.find(j=>j.pid===p.pid);
+  if(j){RT.jobs.splice(RT.jobs.indexOf(j),1);
+    if(RT.fg&&RT.fg.job===j){const r=RT.fg.resolve;RT.fg=null;r(how==='done'?0:130)}
+    else RT.notices.push(`[${j.id}]+  ${how==='done'?'Done':how==='Interrupt'?'Interrupt':how}${' '.repeat(Math.max(1,24-(how==='done'?4:how.length)))}${j.cmd}`);
+  }
+}
+function signal(p,sig){ // returns error string or null
+  if(p.user!==euser()&&euser()!=='root')return'Operation not permitted';
+  if(p.pid===1)return null; // init ignores unhandled signals
+  if(p.st==='Z'){ev('kill_zombie');return null} // already dead: signals do nothing
+  if(sig==='STOP'||sig==='TSTP'){if(p.sys)return null;p.prev=p.prev||p.st;p.st='T';const j=RT.jobs.find(j=>j.pid===p.pid);if(j)j.state='Stopped';if(sig==='STOP')ev('sigstop');return null}
+  if(sig==='CONT'){if(p.st==='T'){p.st=p.prev||'S';p.prev=null;const j=RT.jobs.find(j=>j.pid===p.pid);if(j)j.state='Running';ev('sigcont')}return null}
+  if(p.sys){if(p.pid===SHELL_PID)return null;if(sig==='KILL'||sig==='TERM'){RT.procs.splice(RT.procs.indexOf(p),1);S.dmesg.push(`systemd[1]: ${p.cmd.split(' ')[0]} exited, code=killed, status=${sig==='KILL'?9:15}`)}return null}
+  if(p.kind==='zparent'&&sig==='TERM'||sig==='KILL'||sig==='TERM'||sig==='INT'||sig==='HUP'){
+    ev('killed_'+p.kind);
+    exitProc(p,sig==='KILL'?'Killed':sig==='INT'?'Interrupt':sig==='HUP'?'Hangup':'Terminated');return null}
+  return null;
+}
+const SIGS={1:'HUP',2:'INT',9:'KILL',15:'TERM',18:'CONT',19:'STOP',20:'TSTP'};
+function parseSig(a){a=a.replace(/^-/,'').toUpperCase().replace(/^SIG/,'');if(SIGS[a])return SIGS[a];if(Object.values(SIGS).includes(a))return a;return null}
+
+/* scheduler tick: 4 cores, CFS-like weights by nice */
+let blinkAcc=0;
+function tick(){
+  const dt=0.5;
+  for(const p of [...RT.procs]){
+    if(p.st==='T'||p.st==='Z')continue;
+    if(p.kind==='sleep'||p.kind==='memhog'||p.kind==='zparent'||p.kind==='blink'){
+      if(p.left!=null){p.left-=dt;p.vcs++;if(p.left<=0){exitProc(p,'done');continue}}
+    }
+    p.age=(p.age||0)+dt;
+    if(p.kind==='zparent'&&!p.child&&p.age>=1){
+      const c=spawn({ppid:p.pid,user:p.user,cmd:'./zombie_demo',kind:'zchild',mem:120});p.child=c.pid;
+      asyncPrint(`[child ] PID ${c.pid} exiting now`);exitProc(c,'done');ev('zombie_made');
+    }
+    if(p.kind==='yesprint'&&RT.fg&&RT.fg.job.pid===p.pid)print(Array(40).fill('y').join('\n'));
+  }
+  // blink
+  blinkAcc+=dt;
+  if(blinkAcc>=0.5){blinkAcc=0;for(const p of RT.procs)if(p.kind==='blink'&&p.st!=='T'){setPin(17,S.gpio[17].l?0:1,true);p.vcs++}}
+  // CPU share
+  const hogs=RT.procs.filter(p=>(p.kind==='hog'||p.kind==='yesprint')&&p.st!=='T'&&p.st!=='Z');
+  for(const p of RT.procs){p.cpu=0;if(p.st!=='T'&&p.st!=='Z'&&p.kind!=='hog'&&p.kind!=='yesprint')p.st=p.st==='R'?'S':p.st}
+  if(hogs.length){
+    const w=p=>1024/Math.pow(1.25,p.nice);
+    let cap=400,rem=[...hogs];
+    // water-filling: nobody gets more than one core (100%)
+    while(rem.length){const W=rem.reduce((a,p)=>a+w(p),0);let changed=false;
+      for(const p of rem){const share=cap*w(p)/W;if(share>=100){p.cpu=100;cap-=100;rem=rem.filter(x=>x!==p);changed=true;break}}
+      if(!changed){for(const p of rem)p.cpu=cap*w(p)/W;break}}
+    for(const p of hogs){p.st='R';p.cpuT+=p.cpu/100*dt;if(p.cpu<99)p.nvcs+=3}
+  }
+  for(const p of RT.procs)if(p.sys&&Math.random()<.05){p.cpu=Math.random()*1.5;p.cpuT+=.002}
+  const busy=hogs.reduce((a,p)=>a+p.cpu,0)/100;
+  RT.temp+=((44.5+busy*7.2)-RT.temp)*0.08;
+  const r=runq()+0.02;RT.load=[RT.load[0]+(r-RT.load[0])*0.08,RT.load[1]+(r-RT.load[1])*0.016,RT.load[2]+(r-RT.load[2])*0.0055];
+  if(RT.temp>80&&!RT.throttle){RT.throttle=true;S.dmesg.push('cpufreq: CPU temperature over 80°C, throttling to 1000 MHz')}
+  checkLabs();
+}
+setInterval(()=>{tick();renderSide()},500);
+function asyncPrint(s){print(s)}
+
+/* ================= GPIO ================= */
+function setPin(n,l,quiet){S.gpio[n]=S.gpio[n]||{m:'ip',l:0};S.gpio[n].l=l;renderLeds()}
+function renderLeds(){for(const n of[17,27,22]){const g=S.gpio[n];$('led'+n).classList.toggle('on',!!(g&&g.m==='op'&&g.l))}}
+let btnDown=false;
+function pinLevel(n){const g=S.gpio[n]||{m:'ip',l:0};if(n===4&&g.m==='ip'){return btnDown?0:(g.pull==='pd'?0:1)}return g.l}
+
+/* ================= tokenizer & parser ================= */
+function expandVars(s,q){
+  return s.replace(/\$(\?|\$|[A-Za-z_][A-Za-z0-9_]*|\{[A-Za-z_]+\})/g,(m,v)=>{v=v.replace(/[{}]/g,'');
+    return v==='?'?String(RT.last|0):v==='$'?String(SHELL_PID):v==='USER'?S.user:v==='HOME'?home(S.user):v==='PWD'?S.cwd:v==='SHELL'?'/bin/bash':v==='HOSTNAME'?HOST:v==='PATH'?'/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin':v==='RANDOM'?String(Math.floor(Math.random()*32768)):''});
+}
+function tokenize(line){
+  const t=[];let cur='',q=null,has=false,glob=false;
+  const push=()=>{if(cur||has){t.push({w:cur,glob});}cur='';has=false;glob=false};
+  for(let i=0;i<line.length;i++){const ch=line[i];
+    if(q){if(ch===q){q=null}else if(q==='"'&&ch==='$'&&line[i+1]==='('){let d=1,j=i+2;for(;j<line.length&&d;j++){if(line[j]==='(')d++;if(line[j]===')')d--}cur+=subst(line.slice(i+2,j-1));i=j-1}else if(q==='"'&&ch==='$'){const m=line.slice(i).match(/^\$(\?|\$|[A-Za-z_][A-Za-z0-9_]*|\{[A-Za-z_]+\})/);if(m){cur+=expandVars(m[0]);i+=m[0].length-1}else cur+=ch}else cur+=ch;continue}
+    if(ch==='\\'&&i+1<line.length){cur+=line[++i];continue}
+    if(ch==='"'||ch==="'"){q=ch;has=true;continue}
+    if(ch==='$'&&line[i+1]==='('){let d=1,j=i+2;for(;j<line.length&&d;j++){if(line[j]==='(')d++;if(line[j]===')')d--}
+      cur+=subst(line.slice(i+2,j-1));i=j-1;continue}
+    if(ch==='$'){const m=line.slice(i).match(/^\$(\?|\$|[A-Za-z_][A-Za-z0-9_]*|\{[A-Za-z_]+\})/);if(m){cur+=expandVars(m[0]);i+=m[0].length-1;continue}}
+    if(ch===' '||ch==='\t'){push();continue}
+    if(ch==='#'&&!cur&&!has){break}
+    if('|;&<>'.includes(ch)){
+      if(ch==='>'&&cur==='2'&&!has){cur='';let op='2>';if(line[i+1]==='&'&&line[i+2]==='1'){op='2>&1';i+=2}t.push({op});continue}
+      push();let op=ch;if((ch==='&'||ch==='|'||ch==='>')&&line[i+1]===ch){op+=ch;i++}t.push({op});continue}
+    if(ch==='*'||ch==='?')glob=true;
+    cur+=ch;
+  }
+  if(q)return{err:'unexpected EOF while looking for matching `'+q+"'"};
+  push();return t;
+}
+function subst(inner){const r=runSync(inner);return r.replace(/\n+$/,'').replace(/\n/g,' ')}
+function globExpand(w){
+  const abs=norm(w);const[dir,pat]=split(abs);const d=get(dir);if(!d||d.t!=='d')return[w];
+  const re=new RegExp('^'+pat.replace(/[.+^${}()|[\]\\]/g,'\\$&').replace(/\*/g,'.*').replace(/\?/g,'.')+'$');
+  const names=Object.keys(d.k).filter(n=>re.test(n)&&(!n.startsWith('.')||pat.startsWith('.'))).sort();
+  if(!names.length)return[w];
+  const pre=w.includes('/')?w.slice(0,w.lastIndexOf('/')+1):'';return names.map(n=>pre+n);
+}
+function parse(tokens){
+  const seq=[];let pipe=[],cmd=null,sep=null;
+  const newCmd=()=>({argv:[],out:null,app:false,errNull:false,inp:null});
+  cmd=newCmd();
+  const endCmd=()=>{if(cmd.argv.length)pipe.push(cmd);else if(pipe.length||cmd.out)return'syntax error near unexpected token';cmd=newCmd()};
+  for(let i=0;i<tokens.length;i++){const tk=tokens[i];
+    if(tk.op){
+      if(tk.op==='>'||tk.op==='>>'||tk.op==='<'||tk.op==='2>'){const nx=tokens[++i];if(!nx||nx.op)return{err:"syntax error near unexpected token `newline'"};
+        if(tk.op==='<')cmd.inp=nx.w;else if(tk.op==='2>'){if(nx.w==='/dev/null')cmd.errNull=true}else{cmd.out=nx.w;cmd.app=tk.op==='>>'}continue}
+      if(tk.op==='2>&1'){cmd.err2out=true;continue}
+      if(tk.op==='|'){if(!cmd.argv.length)return{err:"syntax error near unexpected token `|'"};endCmd();continue}
+      if(tk.op===';'||tk.op==='&&'||tk.op==='||'||tk.op==='&'){
+        if(!cmd.argv.length&&!pipe.length){if(tk.op===';'&&!seq.length)return{err:"syntax error near unexpected token `;'"};if(tk.op!==';')return{err:"syntax error near unexpected token `"+tk.op+"'"};continue}
+        endCmd();seq.push({pipe,bg:tk.op==='&',sep});pipe=[];sep=tk.op==='&'?';':tk.op;continue}
+    }
+    if(tk.glob)cmd.argv.push(...globExpand(tk.w));else cmd.argv.push(tk.w);
+  }
+  if(cmd.argv.length||pipe.length){if(!cmd.argv.length&&pipe.length)return{err:'syntax error: unexpected end of file'};endCmd();seq.push({pipe,bg:false,sep})}
+  return{seq};
+}
+
+/* ================= execution ================= */
+let ALIASES={ll:'ls -l',la:'ls -A',l:'ls -CF'};
+const LONG={}; // long-running programs: return a process spec
+async function runLine(line){
+  RT.euser=null;
+  const tk=tokenize(line);if(tk.err){print('-bash: '+tk.err);RT.last=2;return}
+  const pr=parse(tk);if(pr.err){print('-bash: '+pr.err);RT.last=2;return}
+  for(const st of pr.seq){
+    if(st.sep==='&&'&&RT.last!==0)continue;
+    if(st.sep==='||'&&RT.last===0)continue;
+    RT.last=await runPipeline(st.pipe,st.bg,line);
+    if(RT.interrupted){RT.interrupted=false;break}
+  }
+}
+function runSync(line){ // used by $(...) and scripts: no blocking
+  const buf=[];const saved=print;let res='';
+  const tk=tokenize(line);if(tk.err)return'';const pr=parse(tk);if(pr.err)return'';
+  for(const st of pr.seq){for(const c of st.pipe){}const r=execPipeSync(st.pipe);res+=r.out}
+  return res;
+}
+function execPipeSync(pipe){
+  let input=null,code=0,out='';
+  for(let i=0;i<pipe.length;i++){const last=i===pipe.length-1;
+    const r=execCmd(pipe[i],input,!last?false:!pipe[i].out,true);
+    code=r.code;input=r.out;if(r.err&&!pipe[i].errNull)out+=r.err;
+    if(r.long){input='';}
+  }
+  return{out:out+(input||''),code};
+}
+async function runPipeline(pipe,bg,line){
+  // resolve aliases on first word
+  for(const c of pipe){const a=ALIASES[c.argv[0]];if(a)c.argv=[...a.split(' '),...c.argv.slice(1)]}
+  const text=pipe.map(c=>c.argv.join(' ')).join(' | ');
+  if(pipe.length>=2)ev('pipe'+Math.min(pipe.length,3));
+  let input=null,code=0;
+  for(let i=0;i<pipe.length;i++){
+    const c=pipe[i],last=i===pipe.length-1;
+    const tty=last&&!c.out;
+    const r=execCmd(c,input,tty,false);
+    if(r.err&&!c.errNull){if(c.err2out&&!last)input=(input||'')+r.err;else print(r.err)}
+    if(r.long){ // a process that keeps running
+      const spec=r.long;
+      if(c.out&&spec.kind==='yesprint')spec.kind='hog';
+      if(!last&&spec.kind==='yesprint')spec.kind='hog';
+      const p=spawn(Object.assign({cmd:c.argv.join(' ')},spec));
+      const job={id:nextJobId(),pid:p.pid,cmd:text+(bg?' &':''),state:'Running'};RT.jobs.push(job);
+      if(bg)print(`[${job.id}] ${p.pid}`);
+      if(spec.onStart)spec.onStart(p);
+      if(bg){ev('bg_'+spec.kind);return 0}
+      return await waitFg(job);
+    }
+    input=r.out;code=r.code;
+    if(c.out!=null){const e=writeFile(c.out,r.out||'',c.app);if(e){print('-bash: '+c.out+': '+e);code=1}input='';ev('redirect');}
+  }
+  if(bg){const id=nextJobId();print(`[${id}] ${newPid()}`);if(input)print(input);RT.notices.push(`[${id}]+  Done                    ${text}`);return 0}
+  if(input)print(input);
+  return code;
+}
+function nextJobId(){let i=1;while(RT.jobs.some(j=>j.id===i))i++;return i}
+function waitFg(job){return new Promise(res=>{RT.fg={job,resolve:res};$('inline').style.opacity='0';cmdEl.value=''})}
+function interruptFg(sig){
+  if(!RT.fg)return;const p=procByPid(RT.fg.job.pid);
+  if(sig==='INT'){print('^C');RT.interrupted=true;if(p)signal(p,'INT');else{const r=RT.fg.resolve;RT.fg=null;r(130)}ev('ctrl_c')}
+  else{print('^Z');const job=RT.fg.job;if(p){p.prev=p.st;p.st='T'}job.state='Stopped';const r=RT.fg.resolve;RT.fg=null;
+    print(`\n[${job.id}]+  Stopped                 ${job.cmd}`);RT.interrupted=true;ev('ctrl_z');r(148)}
+}
+
+function execCmd(c,stdin,tty,sync){
+  let[name,...args]=c.argv;
+  if(c.inp!=null){const n=get(norm(c.inp));if(!n)return{err:`-bash: ${c.inp}: No such file or directory\n`,code:1};if(!can(n,4))return{err:`-bash: ${c.inp}: Permission denied\n`,code:1};stdin=n.c}
+  // sudo
+  if(name==='sudo'){
+    if(S.user!=='root'&&!groupsOf(S.user).includes('sudo'))return{err:`${S.user} is not in the sudoers file.  This incident will be reported.\n`,code:1};
+    if(!args.length)return{err:'usage: sudo command\n',code:1};
+    if(args[0]==='-i'||args[0]==='su'||args[0]==='-s'){ev('sudo_i');S.prevUser=S.user;S.user='root';S.cwd='/root';return{out:'',code:0}}
+    RT.euser='root';ev('sudo');S.dmesg.push(`sudo: ${S.user} : COMMAND=${args.join(' ')}`);
+    const r=execCmd({...c,argv:args},stdin,tty,sync);RT.euser=null;return r;
+  }
+  const ctx={stdin,tty,args,c,sync};
+  if(name.includes('/'))return execPath(name,args,ctx);
+  const fn=CMDS[name];
+  if(!fn){if(name==='gpio')return{err:'bash: gpio: command not found\n(Hint: on Raspberry Pi OS Bookworm use `pinctrl`)\n',code:127};
+    return{err:`bash: ${name}: command not found\n`,code:127}}
+  ev('cmd_'+name);
+  try{const r=fn(args,ctx)||{};return{out:r.out||'',err:r.err||'',code:r.code|0,long:r.long}}
+  catch(e){return{err:name+': internal error: '+e.message+'\n',code:1}}
+}
+function execPath(path,args,ctx){
+  const abs=norm(path),n=get(abs);
+  if(!n)return{err:`-bash: ${path}: No such file or directory\n`,code:127};
+  if(n.t==='d')return{err:`-bash: ${path}: Is a directory\n`,code:126};
+  if(!can(n,1)){ev('exec_denied');return{err:`-bash: ${path}: Permission denied\n`,code:126}}
+  ev('exec:'+abs);
+  return runProgram(abs,n,args,ctx);
+}
+function runProgram(abs,n,args,ctx){
+  const base=abs.split('/').pop();
+  if(n.c.startsWith('\x7fELF')){
+    const prog=n.c.slice(5);
+    if(prog==='fork_demo')return forkDemo();
+    if(prog==='zombie_demo'){return{long:{kind:'zparent',left:120,mem:1200,onStart:p=>asyncPrint(`[parent] PID ${p.pid} forked a child and will NOT call wait()  (sleeping 120 s)`)}}}
+    if(prog==='memhog'){const mb=parseInt(args[0]);if(!(mb>0))return{err:'usage: ./memhog <megabytes>\n',code:1};return memhog(mb)}
+    if(CMDS[prog])return CMDS[prog](args,ctx);
+    return{out:'',code:0};
+  }
+  if(/^#!.*python/.test(n.c)||base.endsWith('.py'))return python(n.c,base);
+  return runScript(n.c,args);
+}
+function runScript(text,args){
+  let out='';
+  for(let line of text.split('\n')){line=line.trim();if(!line||line.startsWith('#'))continue;
+    line=line.replace(/\$(\d)/g,(m,d)=>d==='0'?'script':args[d-1]||'');
+    const r=runSyncCapture(line);out+=r;}
+  ev('script_ran');return{out,code:0};
+}
+function runSyncCapture(line){const tk=tokenize(line);if(tk.err)return'';const pr=parse(tk);if(pr.err)return'';let o='';
+  for(const st of pr.seq){const pipe=st.pipe;let input=null;
+    for(let i=0;i<pipe.length;i++){const r=execCmd(pipe[i],input,false,true);if(r.err)o+=r.err;
+      if(r.long){const p=spawn(Object.assign({cmd:pipe[i].argv.join(' ')},r.long));if(r.long.onStart)r.long.onStart(p);input='';continue}
+      input=r.out;if(pipe[i].out!=null){writeFile(pipe[i].out,r.out||'',pipe[i].app);input=''}}
+    o+=input||''}
+  return o}
+function python(src,base){
+  if(/LED\(17\)|GPIO/.test(src)&&/while True/.test(src)){
+    S.gpio[17].m='op';
+    return{long:{kind:'blink',mem:9200,onStart:()=>asyncPrint('Blinking GPIO17 - press Ctrl+C to stop')}};
+  }
+  let out='';for(const m of src.matchAll(/print\((["'])(.*?)\1\)/g))out+=m[2]+'\n';return{out,code:0};
+}
+function forkDemo(){
+  const par=newPid(),ch=newPid();ev('fork');
+  return{out:`Parent process: PID ${par} (PPID ${SHELL_PID})\n[parent] my child has PID ${ch}\n[child ] my PID is ${ch}, my parent is ${par}\n[parent] child exited with status 0\n`,code:0};
+}
+function memhog(mb){
+  const free=MEM_TOTAL+SWAP_TOTAL-memUsed()-150;
+  if(mb>free){S.dmesg.push(`Out of memory: Killed process ${(S.lastPid||1300)+1} (memhog) total-vm:${mb*1024}kB, anon-rss:${mb*1024}kB`);ev('oom');
+    return{err:`Allocating ${mb} MB...\nKilled\n`,code:137}}
+  return{long:{kind:'memhog',mem:mb*1024,big:mb,onStart:p=>asyncPrint(`memhog: allocated and touched ${mb} MB (PID ${p.pid}). Sleeping...`)}};
+}
+
+/* ================= commands ================= */
+const err=(s,code=1)=>({err:s+'\n',code});
+function opts(args){const f=new Set(),rest=[];for(const a of args){if(/^-[A-Za-z]+$/.test(a))for(const ch of a.slice(1))f.add(ch);else rest.push(a)}return{f,rest}}
+function lsEntry(name,n,tty){
+  let s=name;if(!tty)return s;
+  if(n.t==='d')return col('1;34',name);
+  if(n.mode&0o111)return col('1;32',name);
+  if(/\.(c|py|sh)$/.test(name))return name;return name;
+}
+const CMDS={
+  help(){return{out:
+`${col('1;33','Raspberry Pi Terminal Lab')} — a simulated Pi 4. Commands you can use:
+
+ ${col(36,'Files')}      ls cd pwd cat less head tail touch mkdir rmdir rm cp mv nano
+            chmod chown stat file find tree du df lsblk mount
+ ${col(36,'Text')}       echo grep wc sort uniq tee cut
+ ${col(36,'Processes')}  ps pstree top kill killall pkill jobs fg bg sleep yes
+            nice renice nohup uptime free vmstat
+ ${col(36,'System')}     uname hostname whoami id groups sudo su exit date
+            dmesg systemctl vcgencmd lscpu history clear man
+ ${col(36,'Hardware')}   pinctrl get|set <pin> ... , python3 file.py
+ ${col(36,'Shell')}      cmd | cmd   cmd > file   cmd >> file   cmd &   ;  &&  ||
+            Ctrl+C (SIGINT)   Ctrl+Z (SIGTSTP)   Tab completion   ↑ ↓ history
+
+ Start with:  ${col('1;32','cat ~/os-lab/README.txt')}     Lab sheets are on the right →`}},
+  man(a){const p=a[0];if(!p)return err('What manual page do you want?');const M=MAN[p];if(!M)return err('No manual entry for '+p);return{out:col(1,p.toUpperCase()+'(1)')+'\n\n'+M}},
+  clear(){outEl.innerHTML='';return{}},
+  pwd(){return{out:S.cwd+'\n'}},
+  whoami(){return{out:euser()+'\n'}},
+  hostname(){return{out:HOST+'\n'}},
+  groups(a){return{out:groupsOf(a[0]||euser()).join(' ')+'\n'}},
+  id(a){const u=a[0]||euser();if(u==='root')return{out:'uid=0(root) gid=0(root) groups=0(root)\n'};const g=groupsOf(u);const ids={pi:1000,adm:4,dialout:20,cdrom:24,sudo:27,audio:29,video:44,plugdev:46,games:60,users:100,input:105,render:106,netdev:109,gpio:997,i2c:998,spi:999};
+    return{out:`uid=1000(${u}) gid=1000(${u}) groups=${g.map(x=>(ids[x]||1001)+'('+x+')').join(',')}\n`}},
+  uname(a){const{f}=opts(a);if(f.has('a'))return{out:`Linux ${HOST} 6.6.51+rpt-rpi-v8 #1 SMP PREEMPT Debian 1:6.6.51-1+rpt3 (2024-10-08) aarch64 GNU/Linux\n`};
+    const r=[];if(f.has('s')||!f.size)r.push('Linux');if(f.has('n'))r.push(HOST);if(f.has('r'))r.push('6.6.51+rpt-rpi-v8');if(f.has('m'))r.push('aarch64');return{out:r.join(' ')+'\n'}},
+  date(){return{out:new Date().toString().replace(/ GMT.*/,'')+'\n'}},
+  uptime(){const u=(now()-T0)/1000,h=Math.floor(u/3600),m=Math.floor(u%3600/60);const t=new Date();
+    return{out:` ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}:${String(t.getSeconds()).padStart(2,'0')} up  ${h}:${String(m).padStart(2,'0')},  1 user,  load average: ${RT.load.map(x=>x.toFixed(2)).join(', ')}\n`}},
+  echo(a){let n=false;if(a[0]==='-n'){n=true;a=a.slice(1)}if(a[0]==='-e')a=a.slice(1).map(x=>x.replace(/\\n/g,'\n').replace(/\\t/g,'\t'));return{out:a.join(' ')+(n?'':'\n')}},
+  history(){return{out:S.hist.map((h,i)=>pad(i+1,5)+'  '+h).join('\n')+'\n'}},
+  exit(){if(S.prevUser||S.user==='root'&&S.prevUser!==undefined){S.user=S.prevUser||'pi';S.prevUser=null;S.cwd=home(S.user);return{out:'logout\n'}}
+    return{out:"logout\n(This is a simulator — the Pi stays on. Use 'Reset the Pi' to start over.)\n"}},
+  su(a){const u=a.filter(x=>x!=='-')[0]||'root';if(u==='root'){if(S.user!=='root')return err('Password: \nsu: Authentication failure\n(Hint: on Raspberry Pi OS root has no password. Use: sudo -i)');}
+    if(u==='pi'){S.prevUser=null;S.user='pi';S.cwd='/home/pi';return{}}return err('su: user '+u+' does not exist')},
+  cd(a){let t=a[0]||'~';if(t==='-')t=S.oldpwd||S.cwd;const abs=norm(t),n=get(abs);
+    if(!n)return err(`-bash: cd: ${a[0]}: No such file or directory`);if(n.t!=='d')return err(`-bash: cd: ${a[0]}: Not a directory`);
+    if(!can(n,1)){ev('cd_denied');return err(`-bash: cd: ${a[0]}: Permission denied`)}S.oldpwd=S.cwd;S.cwd=abs;return{}},
+  ls(a,ctx){
+    const{f,rest}=opts(a);const targets=rest.length?rest:['.'];let out='',errs='';
+    for(const t of targets){const abs=norm(t),n=get(abs);
+      if(!n){errs+=`ls: cannot access '${t}': No such file or directory\n`;continue}
+      let entries;
+      if(n.t==='d'&&!f.has('d')){if(!can(n,4)){errs+=`ls: cannot open directory '${t}': Permission denied\n`;ev('ls_denied');continue}
+        entries=Object.keys(n.k).sort((x,y)=>x.replace(/^\./,'').localeCompare(y.replace(/^\./,''))).filter(k=>f.has('a')||f.has('A')||!k.startsWith('.')).map(k=>[k,abs==='/proc'||abs.startsWith('/proc/')?procNode(abs+'/'+k):n.k[k]]);
+        if(f.has('a'))entries=[['.',n],['..',get(split(abs)[0])||n],...entries];
+        if(targets.length>1)out+=t+':\n';
+      }else entries=[[t,n]];
+      if(f.has('l')){
+        if(n.t==='d'&&!f.has('d'))out+='total '+entries.length*4+'\n';
+        for(const[k,e]of entries){const sz=e.t==='d'?4096:(e.c||'').length;out+=`${modeStr(e)} ${e.t==='d'?2:1} ${rpad(e.owner,5)} ${rpad(e.group,6)} ${pad(f.has('h')&&sz>1023?(sz/1024).toFixed(1)+'K':sz,5)} ${fdate(e.m||T0)} ${lsEntry(k,e,ctx.tty)}\n`}
+      }else out+=ctx.tty?entries.map(([k,e])=>lsEntry(k,e,true)).join('  ')+(entries.length?'\n':''):entries.map(([k])=>k).join('\n')+(entries.length?'\n':'');
+    }
+    return{out,err:errs,code:errs?2:0}},
+  tree(a){const abs=norm(a[0]||'.');const n=get(abs);if(!n||n.t!=='d')return err('tree: not a directory');let out=(a[0]||'.')+'\n',dc=0,fc=0;
+    const walk=(n,pre,dep)=>{if(dep>3||!can(n,4))return;const ks=Object.keys(n.k).filter(k=>!k.startsWith('.')).sort();ks.forEach((k,i)=>{const e=n.k[k],last=i===ks.length-1;out+=pre+(last?'└── ':'├── ')+lsEntry(k,e,true)+'\n';if(e.t==='d'){dc++;walk(e,pre+(last?'    ':'│   '),dep+1)}else fc++})};
+    walk(n,'',0);return{out:out+`\n${dc} directories, ${fc} files\n`}},
+  cat(a,ctx){if(!a.length)return{out:ctx.stdin||''};let out='',errs='';
+    for(const p of a){if(p==='-n')continue;const abs=norm(p),n=get(abs);
+      if(!n){errs+=`cat: ${p}: No such file or directory\n`;continue}if(n.t==='d'){errs+=`cat: ${p}: Is a directory\n`;continue}
+      if(!can(n,4)){errs+=`cat: ${p}: Permission denied\n`;ev('denied:'+abs);continue}
+      ev('read:'+abs);
+      if(n.c.startsWith('\x7fELF')){out+='\x7fELF\x02\x01\x01 ��� @ 8 � binary garbage — this is a compiled program. Run it with ./'+abs.split('/').pop()+'\n';continue}
+      out+=abs==='/var/log/syslog'?syslog():abs==='/var/log/auth.log'?S.dmesg.filter(x=>x.startsWith('sudo')).join('\n')+'\n':n.c}
+    if(a.includes('-n'))out=out.replace(/\n$/,'').split('\n').map((l,i)=>pad(i+1,6)+'\t'+l).join('\n')+'\n';
+    return{out,err:errs,code:errs?1:0}},
+  less(a,ctx){return CMDS.cat(a,ctx)},more(a,ctx){return CMDS.cat(a,ctx)},
+  head(a,ctx){return headtail(a,ctx,true)},tail(a,ctx){return headtail(a,ctx,false)},
+  touch(a){for(const p of a){const n=get(norm(p));if(n){n.m=now();continue}const e=writeFile(p,'');if(e)return err(`touch: cannot touch '${p}': ${e}`)}ev('touch');return{}},
+  mkdir(a){const{f,rest}=opts(a);for(const p of rest){const abs=norm(p);if(get(abs)){if(f.has('p'))continue;return err(`mkdir: cannot create directory '${p}': File exists`)}
+      const parts=abs.split('/').filter(Boolean);let cur='';for(let i=0;i<parts.length;i++){const nx=cur+'/'+parts[i];if(!get(nx)){if(i<parts.length-1&&!f.has('p'))return err(`mkdir: cannot create directory '${p}': No such file or directory`);const d=get(cur||'/');if(!can(d,2))return err(`mkdir: cannot create directory '${p}': Permission denied`);d.k[parts[i]]=D({},0o755,euser(),euser())}cur=nx}}
+    return{}},
+  rmdir(a){for(const p of a){const abs=norm(p),n=get(abs);if(!n)return err(`rmdir: failed to remove '${p}': No such file or directory`);if(Object.keys(n.k||{}).length)return err(`rmdir: failed to remove '${p}': Directory not empty`);const[d,b]=split(abs);delete get(d).k[b]}return{}},
+  rm(a){const{f,rest}=opts(a);let errs='';
+    for(const p of rest){const abs=norm(p),n=get(abs);if(!n){if(!f.has('f'))errs+=`rm: cannot remove '${p}': No such file or directory\n`;continue}
+      if(abs==='/'||abs==='/home'||abs==='/etc'||abs==='/bin'||abs==='/usr'){errs+=`rm: it is dangerous to operate recursively on '${abs}'\nrm: use --no-preserve-root to override this failsafe (not in this lab ☺)\n`;continue}
+      if(n.t==='d'&&!f.has('r')&&!f.has('R')){errs+=`rm: cannot remove '${p}': Is a directory\n`;continue}
+      const[d,b]=split(abs),dn=get(d);if(!can(dn,2)){errs+=`rm: cannot remove '${p}': Permission denied\n`;continue}delete dn.k[b]}
+    return{err:errs,code:errs?1:0}},
+  cp(a){const{f,rest}=opts(a);if(rest.length<2)return err('cp: missing destination file operand');const dst=rest.pop();let errs='';
+    for(const s of rest){const n=get(norm(s));if(!n){errs+=`cp: cannot stat '${s}': No such file or directory\n`;continue}if(n.t==='d'&&!f.has('r'))return err(`cp: -r not specified; omitting directory '${s}'`);if(!can(n,4)){errs+=`cp: cannot open '${s}' for reading: Permission denied\n`;continue}
+      let to=norm(dst);const dn=get(to);if(dn&&dn.t==='d')to+='/'+s.split('/').pop();const[pd,b]=split(to),pn=get(pd);if(!pn)return err(`cp: cannot create '${dst}': No such file or directory`);if(!can(pn,2))return err(`cp: cannot create regular file '${dst}': Permission denied`);
+      const copy=JSON.parse(JSON.stringify(n));copy.owner=euser();copy.group=euser();copy.m=now();pn.k[b]=copy}
+    return{err:errs,code:errs?1:0}},
+  mv(a){if(a.length<2)return err('mv: missing destination file operand');const dst=a.pop();
+    for(const s of a){const abs=norm(s),n=get(abs);if(!n)return err(`mv: cannot stat '${s}': No such file or directory`);let to=norm(dst);const dn=get(to);if(dn&&dn.t==='d')to+='/'+abs.split('/').pop();
+      const[sd,sb]=split(abs),[td,tb]=split(to);const sn=get(sd),tn=get(td);if(!tn)return err(`mv: cannot move '${s}': No such file or directory`);if(!can(sn,2)||!can(tn,2))return err(`mv: cannot move '${s}': Permission denied`);delete sn.k[sb];tn.k[tb]=n}
+    return{}},
+  chmod(a){if(a.length<2)return err('chmod: missing operand');const[m,...files]=a;
+    for(const p of files){const abs=norm(p),n=get(abs);if(!n)return err(`chmod: cannot access '${p}': No such file or directory`);
+      if(n.owner!==euser()&&euser()!=='root'){ev('chmod_denied');return err(`chmod: changing permissions of '${p}': Operation not permitted`)}
+      if(/^[0-7]{3,4}$/.test(m))n.mode=(n.mode&~0o7777)|parseInt(m,8);
+      else{for(const cl of m.split(',')){const mm=cl.match(/^([ugoa]*)([+\-=])([rwxt]*)$/);if(!mm)return err(`chmod: invalid mode: '${m}'`);
+        const who=mm[1]||'a';let bits=0;for(const ch of mm[3]){const v=ch==='r'?4:ch==='w'?2:ch==='x'?1:0;if(ch==='t'){bits|=0o1000;continue}
+          if(who.includes('u')||who.includes('a'))bits|=v<<6;if(who.includes('g')||who.includes('a'))bits|=v<<3;if(who.includes('o')||who.includes('a'))bits|=v}
+        let mask=0;if(who.includes('u')||who.includes('a'))mask|=0o700;if(who.includes('g')||who.includes('a'))mask|=0o70;if(who.includes('o')||who.includes('a'))mask|=0o7;
+        if(mm[2]==='+')n.mode|=bits;else if(mm[2]==='-')n.mode&=~bits;else n.mode=(n.mode&~mask)|bits}}
+      ev('chmod:'+abs+':'+(n.mode&0o777).toString(8))}
+    return{}},
+  chown(a){if(a.length<2)return err('chown: missing operand');if(euser()!=='root'){ev('chown_denied');return err(`chown: changing ownership of '${a[1]}': Operation not permitted`)}
+    const[o,...files]=a;const[u,g]=o.split(':');for(const p of files){const n=get(norm(p));if(!n)return err(`chown: cannot access '${p}': No such file or directory`);if(u)n.owner=u;if(g)n.group=g;else if(u&&o.endsWith(':'))n.group=u}ev('chown');return{}},
+  stat(a){const n=get(norm(a[0]||''));if(!n)return err(`stat: cannot statx '${a[0]}': No such file or directory`);
+    return{out:`  File: ${a[0]}\n  Size: ${n.t==='d'?4096:(n.c||'').length}\t\tBlocks: 8          IO Block: 4096   ${n.t==='d'?'directory':'regular file'}\nDevice: b302h/45826d\tInode: ${1000+a[0].length*37}\tLinks: 1\nAccess: (0${(n.mode&0o7777).toString(8)}/${modeStr(n)})  Uid: (${n.owner==='root'?0:1000}/ ${pad(n.owner,8)})   Gid: (${n.group==='root'?0:1000}/ ${pad(n.group,8)})\nModify: ${new Date(n.m||T0).toISOString().replace('T',' ').slice(0,19)}\n`}},
+  file(a){return{out:a.map(p=>{const n=get(norm(p));if(!n)return p+': cannot open';if(n.t==='d')return p+': directory';if((n.c||'').startsWith('\x7fELF'))return p+': ELF 64-bit LSB pie executable, ARM aarch64, dynamically linked';if(/^#!.*python/.test(n.c))return p+': Python script, ASCII text executable';if(/^#!/.test(n.c))return p+': Bourne-Again shell script, ASCII text executable';if(/\.c$/.test(p))return p+': C source, ASCII text';return p+(n.c?': ASCII text':': empty')}).join('\n')+'\n'}},
+  find(a){let base=a[0]&&!a[0].startsWith('-')?a[0]:'.';const ni=a.indexOf('-name');const pat=ni>=0?a[ni+1]:null;const ti=a.indexOf('-type');const ty=ti>=0?a[ti+1]:null;
+    const re=pat?new RegExp('^'+pat.replace(/\./g,'\\.').replace(/\*/g,'.*')+'$'):null;let out='',errs='';
+    const walk=(abs,disp,n,dep)=>{if(dep>8)return;if((!re||re.test(abs.split('/').pop()))&&(!ty||ty===n.t))out+=disp+'\n';if(n.t==='d'){if(!can(n,4)){errs+=`find: '${disp}': Permission denied\n`;return}for(const k of Object.keys(n.k).sort())walk(abs+'/'+k,disp+'/'+k,n.k[k],dep+1)}};
+    const abs=norm(base),n=get(abs);if(!n)return err(`find: '${base}': No such file or directory`);if(abs==='/'){for(const k of Object.keys(n.k).sort()){if(k==='proc'||k==='sys')continue;walk('/'+k,'/'+k,n.k[k],1)}}else walk(abs,base.replace(/\/$/,''),n,0);
+    return{out,err:errs}},
+  du(a){return{out:`48\t${a.find(x=>!x.startsWith('-'))||'.'}\n`}},
+  df(a){const h=a.includes('-h');return{out:h?`Filesystem      Size  Used Avail Use% Mounted on\n/dev/root        29G  5.1G   23G  19% /\ndevtmpfs        1.8G     0  1.8G   0% /dev\ntmpfs           1.9G     0  1.9G   0% /dev/shm\n/dev/mmcblk0p1  510M   75M  436M  15% /boot/firmware\n`:`Filesystem     1K-blocks    Used Available Use% Mounted on\n/dev/root       30044296 5326012  23466776  19% /\n/dev/mmcblk0p1    522230   76234    445996  15% /boot/firmware\n`}},
+  lsblk(){return{out:`NAME        MAJ:MIN RM  SIZE RO TYPE MOUNTPOINTS\nmmcblk0     179:0    0 29.7G  0 disk\n├─mmcblk0p1 179:1    0  512M  0 part /boot/firmware\n└─mmcblk0p2 179:2    0 29.2G  0 part /\n`}},
+  mount(){return{out:`/dev/mmcblk0p2 on / type ext4 (rw,noatime)\nproc on /proc type proc (rw,nosuid,nodev,noexec,relatime)\nsysfs on /sys type sysfs (rw,nosuid,nodev,noexec,relatime)\ntmpfs on /run type tmpfs (rw,nosuid,nodev,size=380192k,mode=755)\n/dev/mmcblk0p1 on /boot/firmware type vfat (rw,relatime)\n`}},
+  grep(a,ctx){const{f,rest}=opts(a);if(!rest.length)return err('Usage: grep [OPTION]... PATTERNS [FILE]...',2);const pat=rest[0];let re;try{re=new RegExp(pat,f.has('i')?'i':'')}catch(e){re=new RegExp(pat.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'))}
+    const srcs=rest.length>1?rest.slice(1).map(p=>{const n=get(norm(p));if(!n)return[p,null];if(!can(n,4))return[p,false];return[p,n.c]}):[['',ctx.stdin||'']];
+    let out='',errs='',cnt=0;
+    for(const[p,txt]of srcs){if(txt===null){errs+=`grep: ${p}: No such file or directory\n`;continue}if(txt===false){errs+=`grep: ${p}: Permission denied\n`;continue}
+      const ls=txt.replace(/\n$/,'').split('\n');let c=0;ls.forEach((l,i)=>{if(re.test(l)!==f.has('v')){c++;if(!f.has('c'))out+=(srcs.length>1?p+':':'')+(f.has('n')?(i+1)+':':'')+(ctx.tty&&!f.has('v')?l.replace(new RegExp(re.source,'g'+re.flags),m=>col('1;31',m)):l)+'\n'}});
+      if(f.has('c'))out+=(srcs.length>1?p+':':'')+c+'\n';cnt+=c}
+    return{out,err:errs,code:cnt?0:1}},
+  wc(a,ctx){const{f,rest}=opts(a);const one=(t,name)=>{const l=(t.match(/\n/g)||[]).length,w=(t.match(/\S+/g)||[]).length,c=t.length;
+      if(f.has('l'))return l+(name?' '+name:'');if(f.has('w'))return w+(name?' '+name:'');if(f.has('c'))return c+(name?' '+name:'');return pad(l,7)+pad(w,8)+pad(c,8)+(name?' '+name:'')};
+    if(!rest.length)return{out:one(ctx.stdin||'')+'\n'};return{out:rest.map(p=>{const n=get(norm(p));return n?one(n.c||'',p):'wc: '+p+': No such file or directory'}).join('\n')+'\n'}},
+  sort(a,ctx){const{f,rest}=opts(a);let t=rest.length?(get(norm(rest[0]))||{c:''}).c:ctx.stdin||'';let ls=t.replace(/\n$/,'').split('\n');
+    if(f.has('n'))ls.sort((x,y)=>parseFloat(x.trim())-parseFloat(y.trim()));else ls.sort();if(f.has('r'))ls.reverse();if(f.has('u'))ls=[...new Set(ls)];return{out:ls.join('\n')+'\n'}},
+  uniq(a,ctx){const{f}=opts(a);const ls=(ctx.stdin||'').replace(/\n$/,'').split('\n');const r=[];for(const l of ls){if(r.length&&r[r.length-1][0]===l)r[r.length-1][1]++;else r.push([l,1])}
+    return{out:r.map(([l,n])=>f.has('c')?pad(n,7)+' '+l:l).join('\n')+'\n'}},
+  cut(a,ctx){let d='\t',fl='1';const files=[];for(let i=0;i<a.length;i++){const x=a[i];if(x.startsWith('-d')){d=x.length>2?x.slice(2):a[++i];continue}if(x.startsWith('-f')){fl=x.length>2?x.slice(2):a[++i];continue}files.push(x)}
+    const idx=fl.split(',').map(x=>parseInt(x)-1);const t=files.length?(get(norm(files[0]))||{c:''}).c:ctx.stdin||'';
+    return{out:t.replace(/\n$/,'').split('\n').map(l=>idx.map(i=>l.split(d)[i]||'').join(d)).join('\n')+'\n'}},
+  tee(a,ctx){const app=a.includes('-a');for(const p of a.filter(x=>x!=='-a')){const e=writeFile(p,ctx.stdin||'',app);if(e)return{out:ctx.stdin,err:`tee: ${p}: ${e}\n`,code:1}}return{out:ctx.stdin||''}},
+  nano(a){const p=a[0];if(!p)return err('Usage: nano <file>');openEditor(p);return{}},
+  vi(a){return CMDS.nano(a)},vim(a){return CMDS.nano(a)},
+  python3(a,ctx){if(!a.length)return{out:'Python 3.11.2 (main, Sep 14 2024) [GCC 12.2.0] on linux\n(interactive Python is not part of this lab; run a file: python3 blink.py)\n'};
+    const n=get(norm(a[0]));if(!n)return err(`python3: can't open file '${norm(a[0])}': [Errno 2] No such file or directory`,2);if(!can(n,4))return err(`python3: can't open file '${a[0]}': [Errno 13] Permission denied`,2);ev('exec:'+norm(a[0]));return python(n.c,a[0])},
+  python(a,ctx){return CMDS.python3(a,ctx)},
+  bash(a){if(!a.length)return{out:'(nested shells are not simulated)\n'};const n=get(norm(a[0]));if(!n)return err(`bash: ${a[0]}: No such file or directory`,127);if(!can(n,4))return err(`bash: ${a[0]}: Permission denied`,126);ev('bash_script');return runScript(n.c,a.slice(1))},
+  sh(a){return CMDS.bash(a)},
+  sleep(a){const s=parseFloat(a[0]);if(!(s>=0))return err('sleep: missing operand');return{long:{kind:'sleep',left:s,mem:1664}}},
+  yes(a){return{long:{kind:'yesprint',mem:1536}}},
+  nohup(a,ctx){const r=execCmd({argv:a},ctx.stdin,false,ctx.sync);if(r.long)r.long.nohup=true;return Object.assign(r,{err:'nohup: ignoring input and appending output to \'nohup.out\'\n'})},
+  nice(a,ctx){let n=10;if(a[0]==='-n'){n=parseInt(a[1]);a=a.slice(2)}else if(/^-\d+$/.test(a[0])){n=parseInt(a[0].slice(1));a=a.slice(1)}
+    if(!a.length)return{out:'0\n'};if(n<0&&euser()!=='root')return err('nice: cannot set niceness: Permission denied');
+    const r=execCmd({argv:a},ctx.stdin,ctx.tty,ctx.sync);if(r.long)r.long.nice=Math.max(-20,Math.min(19,n));ev('nice');return r},
+  renice(a){let n=null;const pids=[];for(let i=0;i<a.length;i++){if(a[i]==='-n'){n=parseInt(a[++i]);continue}if(a[i]==='-p')continue;if(n===null&&/^[+-]?\d+$/.test(a[i])&&!pids.length&&i===0){n=parseInt(a[i]);continue}pids.push(parseInt(a[i]))}
+    if(n===null||!pids.length)return err('usage: renice [-n] <priority> [-p] <pid>...');let out='',errs='';
+    for(const pid of pids){const p=procByPid(pid);if(!p){errs+=`renice: failed to get priority for ${pid} (process ID): No such process\n`;continue}
+      if(p.user!==euser()&&euser()!=='root'){errs+=`renice: failed to set priority for ${pid} (process ID): Operation not permitted\n`;continue}
+      if(n<p.nice&&euser()!=='root'){errs+=`renice: failed to set priority for ${pid} (process ID): Permission denied\n`;continue}
+      out+=`${pid} (process ID) old priority ${p.nice}, new priority ${n}\n`;p.nice=Math.max(-20,Math.min(19,n));
+      ev('renice');if(RT.procs.filter(x=>x.kind==='hog'&&x.st!=='T').length>4)ev('renice_contended')}
+    return{out,err:errs,code:errs?1:0}},
+  ps(a){
+    const fl=a.filter(x=>x!==a[a.indexOf('-o')+1]||a.indexOf('-o')<0).join('');const all=/[aeA]/.test(fl.replace(/-o/g,''));const procs=[...RT.procs].sort((x,y)=>x.pid-y.pid);
+    const time=p=>{const s=Math.floor(p.cpuT);return`${String(Math.floor(s/3600)).padStart(2,'0')}:${String(Math.floor(s/60)%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`};
+    const tty=p=>p.sys&&p.pid!==SHELL_PID?'?':'pts/0';
+    const stat=p=>p.st+(p.nice>0?'N':p.nice<0?'<':'')+(p.pid===SHELL_PID?'s':'')+(RT.fg&&RT.fg.job.pid===p.pid?'+':'');
+    ev('ps');
+    const oi=a.indexOf('-o');
+    if(oi>=0){const cols=(a[oi+1]||'pid,cmd').split(',');const H={pid:'  PID',ppid:' PPID',stat:'STAT',state:'S',ni:' NI',nice:' NI',user:'USER    ',cmd:'CMD',comm:'COMMAND','%cpu':'%CPU','pcpu':'%CPU',rss:'  RSS','%mem':'%MEM'};
+      const V={pid:p=>pad(p.pid,5),ppid:p=>pad(p.ppid,5),stat:p=>rpad(stat(p),4),state:p=>p.st,ni:p=>pad(p.nice,3),nice:p=>pad(p.nice,3),user:p=>rpad(p.user,8),cmd:p=>p.cmd,comm:p=>p.cmd.split(' ')[0].replace(/.*\//,''),'%cpu':p=>pad(p.cpu.toFixed(1),4),pcpu:p=>pad(p.cpu.toFixed(1),4),rss:p=>pad(p.mem,5),'%mem':p=>pad((p.mem/MEM_TOTAL/10.24).toFixed(1),4)};
+      const list=all||a.includes('-e')?procs:procs.filter(p=>!p.sys||p.pid===SHELL_PID);
+      return{out:cols.map(c=>H[c]||c.toUpperCase()).join(' ')+'\n'+list.map(p=>cols.map(c=>(V[c]||(()=>'-'))(p)).join(' ')).join('\n')+'\n'}}
+    if(a.includes('aux')||a.includes('-aux')||a.includes('aux')){
+      return{out:'USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND\n'+procs.map(p=>`${rpad(p.user,8)} ${pad(p.pid,7)} ${pad(p.cpu.toFixed(1),4)} ${pad((p.mem/MEM_TOTAL/10.24).toFixed(1),4)} ${pad(p.mem?p.mem+5000:0,6)} ${pad(p.mem,5)} ${rpad(tty(p),8)} ${rpad(stat(p),4)} ${new Date(p.start).toTimeString().slice(0,5)} ${pad(time(p).slice(3),6)} ${p.cmd}`).join('\n')+'\n'}}
+    if(a.includes('-ef')||a.includes('-e')&&a.includes('-f')||a.includes('-eF')){
+      return{out:'UID          PID    PPID  C STIME TTY          TIME CMD\n'+procs.map(p=>`${rpad(p.user,8)} ${pad(p.pid,7)} ${pad(p.ppid,7)} ${pad(Math.round(p.cpu),2)} ${new Date(p.start).toTimeString().slice(0,5)} ${rpad(tty(p),8)} ${time(p)} ${p.cmd}`).join('\n')+'\n'}}
+    if(a.includes('-l')||a.includes('-el')){const list=a.includes('-el')?procs:procs.filter(p=>!p.sys||p.pid===SHELL_PID);
+      return{out:'F S   UID     PID    PPID  C PRI  NI   SZ TTY          TIME CMD\n'+list.map(p=>`0 ${p.st} ${pad(p.user==='root'?0:1000,5)} ${pad(p.pid,7)} ${pad(p.ppid,7)} ${pad(Math.round(p.cpu),2)} ${pad(80+p.nice,3)} ${pad(p.nice,3)} ${pad(Math.round(p.mem/4),4)} ${rpad(tty(p),8)} ${time(p)} ${p.cmd.split(' ')[0].replace(/.*\//,'')}`).join('\n')+'\n'}}
+    const mine=procs.filter(p=>!p.sys||p.pid===SHELL_PID);
+    return{out:'    PID TTY          TIME CMD\n'+mine.map(p=>`${pad(p.pid,7)} pts/0    ${time(p)} ${p.cmd.split(' ')[0].replace(/.*\//,'')}`).join('\n')+`\n${pad((S.lastPid||1300)+1,7)} pts/0    00:00:00 ps\n`}},
+  pstree(a){const showP=a.includes('-p');const kids=pid=>RT.procs.filter(p=>p.ppid===pid&&p.pid!==pid).sort((x,y)=>x.pid-y.pid);
+    const nm=p=>{let n=p.cmd.split(' ')[0].replace(/.*\//,'').replace(/^-/,'').replace(/:$/,'');if(p.st==='Z')n='{zombie_demo}';return n+(showP?'('+p.pid+')':'')};
+    let out='';const walk=(p,pre,isLast,root)=>{out+=(root?'':pre+(isLast?'└─':'├─'))+nm(p)+'\n';const ks=kids(p.pid).filter(k=>k.pid!==2);ks.forEach((k,i)=>walk(k,root?'':pre+(isLast?'  ':'│ '),i===ks.length-1,false))};
+    walk(procByPid(1),'',true,true);ev('pstree');return{out}},
+  top(a){ev('top');const tot=RT.procs.length+118,run=runq();const busy=RT.procs.reduce((s,p)=>s+p.cpu,0)/4;const u=memUsed();
+    const procs=[...RT.procs].sort((x,y)=>y.cpu-x.cpu||y.mem-x.mem).slice(0,14);const t=new Date();const up=(now()-T0)/1000;
+    return{out:`top - ${t.toTimeString().slice(0,8)} up ${Math.floor(up/3600)}:${String(Math.floor(up%3600/60)).padStart(2,'0')},  1 user,  load average: ${RT.load.map(x=>x.toFixed(2)).join(', ')}\nTasks: ${pad(tot,3)} total, ${pad(run,3)} running, ${pad(tot-run-RT.procs.filter(p=>p.st==='T').length-RT.procs.filter(p=>p.st==='Z').length,3)} sleeping, ${pad(RT.procs.filter(p=>p.st==='T').length,3)} stopped, ${pad(RT.procs.filter(p=>p.st==='Z').length,3)} zombie\n%Cpu(s): ${pad(busy.toFixed(1),4)} us,  0.3 sy,  ${pad(RT.procs.filter(p=>p.nice>0).reduce((s,p)=>s+p.cpu,0)/4|0,3)} ni, ${pad(Math.max(0,100-busy).toFixed(1),5)} id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st\nMiB Mem : ${pad(MEM_TOTAL.toFixed(1),7)} total, ${pad(Math.max(40,MEM_TOTAL-u-620).toFixed(1),7)} free, ${pad(Math.min(u,MEM_TOTAL-120).toFixed(1),7)} used,    620.0 buff/cache\nMiB Swap: ${pad(SWAP_TOTAL.toFixed(1),7)} total, ${pad((SWAP_TOTAL-Math.max(0,u-MEM_TOTAL+120)).toFixed(1),7)} free, ${pad(Math.max(0,u-MEM_TOTAL+120).toFixed(1),7)} used. ${pad(Math.max(0,MEM_TOTAL-u).toFixed(1),7)} avail Mem\n\n${col(7,'    PID USER      PR  NI    RES S  %CPU  %MEM     TIME+ COMMAND    ')}\n`+
+      procs.map(p=>`${pad(p.pid,7)} ${rpad(p.user,8)} ${pad(20+p.nice,3)} ${pad(p.nice,3)} ${pad(p.mem,6)} ${p.st} ${pad(p.cpu.toFixed(1),5)} ${pad((p.mem/MEM_TOTAL/10.24).toFixed(1),5)} ${pad(Math.floor(p.cpuT/60)+':'+(p.cpuT%60).toFixed(2).padStart(5,'0'),9)} ${p.cmd.split(' ')[0].replace(/.*\//,'')}`).join('\n')+'\n'+col(90,'(snapshot — the Processes panel on the right updates live)')+'\n'}},
+  htop(a){return CMDS.top(a)},
+  free(a){const h=a.includes('-h')||a.includes('-m');const u=memUsed(),used=Math.min(u,MEM_TOTAL-120),sw=Math.max(0,u-(MEM_TOTAL-120));const fr=Math.max(40,MEM_TOTAL-used-620);
+    const f=x=>h?(x>=1024?(x/1024).toFixed(1)+'Gi':Math.round(x)+'Mi'):String(Math.round(x*1024));ev('free');
+    return{out:`               total        used        free      shared  buff/cache   available\nMem:    ${pad(f(MEM_TOTAL),12)}${pad(f(used),12)}${pad(f(fr),12)}${pad(f(24),12)}${pad(f(620),12)}${pad(f(Math.max(0,MEM_TOTAL-used)),12)}\nSwap:   ${pad(f(SWAP_TOTAL),12)}${pad(f(sw),12)}${pad(f(SWAP_TOTAL-sw),12)}\n`}},
+  vmstat(){const u=memUsed();const busy=Math.round(RT.procs.reduce((s,p)=>s+p.cpu,0)/4);return{out:`procs -----------memory---------- ---swap-- -----io---- -system-- ------cpu-----\n r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st\n${pad(runq(),2)}  0 ${pad(Math.max(0,u-MEM_TOTAL+120)*1024,6)} ${pad(Math.max(40,MEM_TOTAL-u-620)*1024,7)}  61440 573440    0    0     3     5  ${pad(120+busy*9,3)}  ${pad(210+runq()*40,3)} ${pad(busy,2)}  0 ${pad(100-busy,2)}  0  0\n`}},
+  lscpu(){return{out:`Architecture:            aarch64\n  CPU op-mode(s):        32-bit, 64-bit\n  Byte Order:            Little Endian\nCPU(s):                  4\n  On-line CPU(s) list:   0-3\nVendor ID:               ARM\n  Model name:            Cortex-A72\n    Thread(s) per core:  1\n    Core(s) per cluster: 4\n    CPU max MHz:         1800.0000\n    CPU min MHz:         600.0000\nCaches (sum of all):\n  L1d:                   128 KiB (4 instances)\n  L1i:                   192 KiB (4 instances)\n  L2:                    1 MiB (1 instance)\n`}},
+  vcgencmd(a){if(a[0]==='measure_temp'){ev('temp');return{out:`temp=${RT.temp.toFixed(1)}'C\n`}}if(a[0]==='measure_clock')return{out:`frequency(48)=${RT.throttle&&RT.temp>78?1000000000:1800404864}\n`};if(a[0]==='get_throttled')return{out:`throttled=${RT.temp>80?'0x20002':'0x0'}\n`};if(a[0]==='get_mem')return{out:a[1]==='gpu'?'gpu=76M\n':'arm=948M\n'};return{out:'Usage: vcgencmd measure_temp | measure_clock arm | get_throttled | get_mem arm\n'}},
+  dmesg(a){if(euser()!=='root')return err('dmesg: read kernel buffer failed: Operation not permitted\n(Hint: try sudo dmesg)');
+    const base=['[    0.000000] Booting Linux on physical CPU 0x0000000000 [0x410fd083]','[    0.000000] Linux version 6.6.51+rpt-rpi-v8','[    0.000000] Machine model: Raspberry Pi 4 Model B Rev 1.4','[    0.000000] Memory: 3795MB available','[    0.012345] smp: Brought up 1 node, 4 CPUs','[    1.204411] mmc0: new ultra high speed DDR50 SDXC card at address aaaa','[    2.918832] EXT4-fs (mmcblk0p2): mounted filesystem with ordered data mode','[    4.551029] systemd[1]: Detected architecture arm64.'];
+    return{out:base.concat(S.dmesg.filter(x=>!x.startsWith('sudo')).map((x,i)=>`[${pad(((now()-T0)/1000).toFixed(6),12)}] ${x}`)).join('\n')+'\n'}},
+  systemctl(a){const svc=(a[1]||'').replace('.service','');if(a[0]==='status'&&svc){const known={ssh:498,cron:412,'avahi-daemon':431};if(!known[svc])return err(`Unit ${svc}.service could not be found.`,4);const alive=!!procByPid(known[svc]);
+      return{out:`${alive?col(32,'●'):col(31,'×')} ${svc}.service\n     Loaded: loaded (/lib/systemd/system/${svc}.service; enabled)\n     Active: ${alive?col('1;32','active (running)'):col('1;31','failed')} since ${new Date(T0).toString().slice(0,24)}\n   Main PID: ${known[svc]}\n`}}
+    if(a[0]==='restart'||a[0]==='start'){if(euser()!=='root')return err('Failed to '+a[0]+' '+svc+'.service: Access denied (use sudo)');const known={ssh:[498,'sshd: /usr/sbin/sshd -D'],cron:[412,'/usr/sbin/cron -f'],'avahi-daemon':[431,'avahi-daemon: running']};const k=known[svc];if(k&&!procByPid(k[0]))RT.procs.push({pid:k[0],ppid:1,user:'root',cmd:k[1],st:'S',nice:0,cpu:0,cpuT:0,mem:3000,start:now(),sys:true,kind:'sys'});return{}}
+    return{out:'Usage: systemctl status|start|restart <service>   (services: ssh, cron, avahi-daemon)\n'}},
+  jobs(a){ev('jobs');return{out:RT.jobs.map((j,i)=>`[${j.id}]${i===RT.jobs.length-1?'+':i===RT.jobs.length-2?'-':' '}  ${rpad(j.state,24)}${j.cmd}${a.includes('-l')?'  (PID '+j.pid+')':''}`).join('\n')+(RT.jobs.length?'\n':'')}},
+  fg(a){const j=jobArg(a);if(!j)return err('-bash: fg: current: no such job');const p=procByPid(j.pid);if(p)signal(p,'CONT');j.state='Running';j.cmd=j.cmd.replace(/ &$/,'');ev('fg');
+    return{out:j.cmd+'\n',fgJob:j}},
+  bg(a){const j=jobArg(a);if(!j)return err('-bash: bg: current: no such job');const p=procByPid(j.pid);if(p)signal(p,'CONT');j.state='Running';if(!/&$/.test(j.cmd))j.cmd+=' &';ev('bg');return{out:`[${j.id}]+ ${j.cmd}\n`}},
+  kill(a){if(!a.length)return err('kill: usage: kill [-s sigspec | -n signum | -sigspec] pid | jobspec ... or kill -l');
+    if(a[0]==='-l')return{out:' 1) SIGHUP\t 2) SIGINT\t 3) SIGQUIT\t 9) SIGKILL\n15) SIGTERM\t17) SIGCHLD\t18) SIGCONT\t19) SIGSTOP\n20) SIGTSTP\n'};
+    let sig='TERM';if(a[0]==='-s'){sig=parseSig(a[1]);a=a.slice(2)}else if(a[0].startsWith('-')){sig=parseSig(a[0]);a=a.slice(1)}
+    if(!sig)return err('kill: invalid signal specification');let errs='';
+    for(const t of a){let pid;if(t.startsWith('%')){const j=jobArg([t]);if(!j){errs+=`-bash: kill: ${t}: no such job\n`;continue}pid=j.pid}else pid=parseInt(t);
+      const p=procByPid(pid);if(!p){errs+=`-bash: kill: (${t}) - No such process\n`;continue}
+      const e=signal(p,sig);if(e)errs+=`-bash: kill: (${pid}) - ${e}\n`;else ev('kill_'+sig)}
+    return{err:errs,code:errs?1:0}},
+  killall(a){let sig='TERM';if(a[0]&&a[0].startsWith('-')){sig=parseSig(a[0])||'TERM';a=a.slice(1)}if(!a[0])return err('Usage: killall [-SIGNAL] NAME');
+    const ps=RT.procs.filter(p=>p.cmd.split(' ')[0].replace(/.*\//,'')===a[0]||p.cmd.split(' ')[0]===a[0]);if(!ps.length)return err(a[0]+': no process found');
+    let errs='';for(const p of ps){const e=signal(p,sig);if(e)errs+=`${a[0]}(${p.pid}): ${e}\n`;}ev('killall');return{err:errs}},
+  pkill(a){let sig='TERM';if(a[0]&&a[0].startsWith('-')){sig=parseSig(a[0])||'TERM';a=a.slice(1)}const ps=RT.procs.filter(p=>p.cmd.includes(a[0])&&!p.sys);for(const p of ps)signal(p,sig);ev('killall');return{code:ps.length?0:1}},
+  pgrep(a){const ps=RT.procs.filter(p=>p.cmd.includes(a[a.length-1]||'@@'));return{out:ps.map(p=>a.includes('-l')?p.pid+' '+p.cmd.split(' ')[0]:p.pid).join('\n')+(ps.length?'\n':''),code:ps.length?0:1}},
+  pinctrl(a){
+    const desc={17:'red LED',27:'yellow LED',22:'green LED',4:'push button'};
+    const line=n=>{const g=S.gpio[n]||{m:'ip',l:0};const lv=pinLevel(n);return `${pad(n,2)}: ${g.m} ${g.m==='op'?(lv?'dh':'dl'):(g.pull||'pn')} | ${lv?'hi':'lo'} // GPIO${n} = ${g.m==='op'?'output':'input'}${desc[n]?'   ('+desc[n]+')':''}`};
+    if(!a.length||a[0]==='get'&&a.length===1)return{out:[4,17,22,27].map(line).join('\n')+'\n'};
+    if(a[0]==='get'){const n=parseInt(a[1]);if(isNaN(n)||n<0||n>27)return err('Invalid GPIO "'+a[1]+'"');ev('pin_get_'+n+'_'+pinLevel(n));return{out:line(n)+'\n'}}
+    if(a[0]==='set'){const n=parseInt(a[1]);if(isNaN(n)||n<0||n>27)return err('Invalid GPIO "'+a[1]+'"');S.gpio[n]=S.gpio[n]||{m:'ip',l:0};
+      for(const o of a.slice(2)){if(o==='op')S.gpio[n].m='op';else if(o==='ip')S.gpio[n].m='ip';else if(o==='dh'){S.gpio[n].l=1;}else if(o==='dl')S.gpio[n].l=0;else if(o==='pu'||o==='pd'||o==='pn')S.gpio[n].pull=o;else return err('Unknown option "'+o+'"')}
+      if(a.includes('dh')&&S.gpio[n].m!=='op')S.gpio[n].m='op';
+      renderLeds();ev('pin_set_'+n+'_'+(S.gpio[n].m==='op'?S.gpio[n].l:'in'));return{}}
+    if(a[0]==='help'||a[0]==='-h')return{out:'Usage: pinctrl [get] [GPIO]\n       pinctrl set GPIO [op|ip] [dh|dl] [pu|pd|pn]\n  op = output, ip = input, dh = drive high, dl = drive low\n  pu = pull-up, pd = pull-down, pn = no pull\n'};
+    return CMDS.pinctrl(['get',a[0]])},
+  'raspi-gpio'(a){return CMDS.pinctrl(a)},
+  adduser(a){return CMDS.useradd(['-m',...a])},
+  useradd(a){if(euser()!=='root')return err('useradd: Permission denied.\nuseradd: cannot lock /etc/passwd; try again later.');const u=a.filter(x=>!x.startsWith('-'))[0];if(!u)return err('Usage: useradd [-m] LOGIN');
+    if(GROUPS[u])return err(`useradd: user '${u}' already exists`);GROUPS[u]=[u,'users'];S.users=S.users||[];S.users.push(u);const pw=get('/etc/passwd');pw.c+=`${u}:x:${1000+Object.keys(GROUPS).length}:${1000+Object.keys(GROUPS).length}::/home/${u}:/bin/bash\n`;
+    if(a.includes('-m'))get('/home').k[u]=D({'.bashrc':F('',0o644,u)},0o750,u);ev('useradd');return{}},
+};
+const MAN={
+  ps:'ps - report a snapshot of the current processes\n\n  ps          your processes in this terminal\n  ps aux      every process (BSD style): USER PID %CPU %MEM ... STAT COMMAND\n  ps -ef      every process with its parent (PPID)\n  ps -l       long format with priority (PRI) and nice (NI)\n  ps -o pid,ppid,stat,ni,cmd   choose your own columns\n\nSTAT codes: R running/runnable, S sleeping, T stopped, Z zombie,\n            N low priority (nice>0), < high priority, s session leader, + foreground',
+  kill:'kill - send a signal to a process\n\n  kill PID          send SIGTERM (15): please terminate\n  kill -9 PID       SIGKILL: cannot be caught or ignored\n  kill -STOP PID    SIGSTOP (19): freeze the process (state T)\n  kill -CONT PID    SIGCONT (18): resume it\n  kill %1           signal job number 1\n  kill -l           list signal names',
+  chmod:'chmod - change file mode bits\n\n  chmod 755 file    rwx for owner, r-x for group and others\n  chmod u+x file    add execute for the owner\n  chmod go-w file   remove write for group and others\n\n  r=4  w=2  x=1   →  7=rwx 6=rw- 5=r-x 4=r--',
+  nice:'nice - run a program with modified scheduling priority\n\n  nice -n 10 yes > /dev/null &\n\nNiceness goes from -20 (most favourable) to 19 (least favourable).\nOnly root may set a negative value. The CFS scheduler gives each runnable\ntask a weight ≈ 1024 / 1.25^nice, and CPU time is shared in proportion.',
+  renice:'renice - alter priority of running processes\n\n  renice -n 19 -p PID     make PID very "nice" (low priority)\n\nA normal user can only increase the nice value of their own processes.',
+  pinctrl:'pinctrl - inspect and drive the GPIO pins\n\n  pinctrl get 17          read pin 17\n  pinctrl set 17 op dh    make 17 an output, drive it high (LED on)\n  pinctrl set 17 dl       drive it low (LED off)\n  pinctrl set 4 ip pu     input with pull-up resistor',
+  top:'top - display Linux processes\n\nThe header shows load average, task states and memory. PR = 20 + NI.\nIn this simulator top prints one snapshot; the right-hand panel is live.',
+  fork:'fork(2) - create a child process\n\nThe child is an almost exact copy of the parent. fork() returns 0 in the\nchild and the child\'s PID in the parent. The parent must call wait() to\ncollect the exit status; until then the dead child is a ZOMBIE (state Z).',
+  jobs:'jobs - list background and stopped jobs of this shell\n\n  Ctrl+Z   stop the foreground job (SIGTSTP)\n  bg %1    continue job 1 in the background\n  fg %1    bring job 1 to the foreground\n  cmd &    start cmd in the background',
+  free:'free - display amount of free and used memory\n\n  free -h   human-readable units\n"available" estimates how much memory new programs can use without swapping.',
+};
+MAN.signal=MAN.kill;MAN.wait=MAN.fork;MAN.bg=MAN.jobs;MAN.fg=MAN.jobs;
+function jobArg(a){if(!RT.jobs.length)return null;if(!a[0])return RT.jobs[RT.jobs.length-1];const id=parseInt(String(a[0]).replace('%',''));return RT.jobs.find(j=>j.id===id)}
+function headtail(a,ctx,head){let n=10;const rest=[];for(let i=0;i<a.length;i++){if(a[i]==='-n'){n=parseInt(a[++i]);continue}if(/^-\d+$/.test(a[i])){n=parseInt(a[i].slice(1));continue}rest.push(a[i])}
+  let t=ctx.stdin||'';if(rest.length){const n2=get(norm(rest[0]));if(!n2)return err(`${head?'head':'tail'}: cannot open '${rest[0]}' for reading: No such file or directory`);if(!can(n2,4))return err(`${head?'head':'tail'}: cannot open '${rest[0]}' for reading: Permission denied`);t=rest[0]==='/var/log/syslog'?syslog():n2.c}
+  const ls=t.replace(/\n$/,'').split('\n');return{out:(head?ls.slice(0,n):ls.slice(-n)).join('\n')+'\n'}}
+function syslog(){const t=new Date(T0);const f=s=>new Date(T0+s*1000).toISOString().slice(0,19);
+  return[`${f(4)} raspberrypi systemd[1]: Started cron.service - Regular background program processing daemon.`,`${f(5)} raspberrypi systemd[1]: Started ssh.service - OpenBSD Secure Shell server.`,`${f(6)} raspberrypi avahi-daemon[431]: Server startup complete.`,`${f(9)} raspberrypi systemd[1]: Reached target multi-user.target - Multi-User System.`,...S.dmesg.map(x=>new Date().toISOString().slice(0,19)+' raspberrypi kernel: '+x)].join('\n')+'\n'}
+
+/* fg needs to block: handled in runPipeline via fgJob */
+const _exec=execCmd;
+execCmd=function(c,stdin,tty,sync){const r=_exec(c,stdin,tty,sync);if(r&&r.fgJob){r.out=r.out;r.fgWait=r.fgJob}return r};
+const _runPipeline=runPipeline;
+runPipeline=async function(pipe,bg,line){
+  if(pipe.length===1&&pipe[0].argv[0]==='fg'){const r=CMDS.fg(pipe[0].argv.slice(1));if(r.err){print(r.err);return 1}print(r.out);return await waitFg(r.fgJob)}
+  return _runPipeline(pipe,bg,line)};
+
+/* ================= editor ================= */
+let edPath=null;
+function openEditor(p){const abs=norm(p),n=get(abs);if(n&&n.t==='d'){print('nano: '+p+' is a directory');return}
+  if(n&&!can(n,4)){print(`nano: ${p}: Permission denied`);return}
+  edPath=abs;$('etext').value=n?n.c:'';$('ehead').textContent='GNU nano 7.2'+'   '+abs+(n&&!can(n,2)?'   [ read-only ]':'');$('editor').hidden=false;setTimeout(()=>$('etext').focus(),0)}
+function closeEditor(){$('editor').hidden=true;edPath=null;showPrompt();cmdEl.focus()}
+$('etext').addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&(e.key==='s'||e.key==='o')){e.preventDefault();const er=writeFile(edPath,$('etext').value,false);
+    $('ehead').textContent=er?'[ Error writing '+edPath+': '+er+' ]':'[ Wrote '+$('etext').value.split('\n').length+' lines ]';if(!er){ev('nano_save');save()}}
+  else if((e.ctrlKey&&e.key==='x')||e.key==='Escape'){e.preventDefault();closeEditor()}
+  else if(e.key==='Tab'){e.preventDefault();document.execCommand('insertText',false,'    ')}});
+
+/* ================= input ================= */
+async function submit(){
+  const line=cmdEl.value;cmdEl.value='';
+  print(promptStr()+line);
+  for(const n of RT.notices.splice(0))print(n);
+  if(line.trim()){S.hist.push(line);if(S.hist.length>500)S.hist.shift()}
+  RT.histIdx=-1;
+  if(line.trim()){RT.busy=true;$('inline').style.opacity='0';
+    try{await runLine(line)}catch(e){print('internal error: '+e.message)}
+    RT.busy=false}
+  for(const n of RT.notices.splice(0))print(n);
+  save();checkLabs();
+  if($('editor').hidden)showPrompt();
+}
+cmdEl.addEventListener('keydown',e=>{
+  if(e.ctrlKey&&(e.key==='c'||e.key==='C')){if(RT.fg){e.preventDefault();interruptFg('INT');return}if(window.getSelection().toString())return;e.preventDefault();print(promptStr()+cmdEl.value+'^C');cmdEl.value='';return}
+  if(e.ctrlKey&&(e.key==='z'||e.key==='Z')){e.preventDefault();if(RT.fg)interruptFg('TSTP');return}
+  if(e.ctrlKey&&(e.key==='l'||e.key==='L')){e.preventDefault();outEl.innerHTML='';return}
+  if(e.ctrlKey&&(e.key==='d'||e.key==='D')){e.preventDefault();return}
+  if(RT.fg||RT.busy){if(e.key!=='Tab')e.preventDefault();return}
+  if(e.key==='Enter'){e.preventDefault();submit();return}
+  if(e.key==='ArrowUp'){e.preventDefault();if(!S.hist.length)return;RT.histIdx=RT.histIdx<0?S.hist.length-1:Math.max(0,RT.histIdx-1);cmdEl.value=S.hist[RT.histIdx];return}
+  if(e.key==='ArrowDown'){e.preventDefault();if(RT.histIdx<0)return;RT.histIdx++;if(RT.histIdx>=S.hist.length){RT.histIdx=-1;cmdEl.value=''}else cmdEl.value=S.hist[RT.histIdx];return}
+  if(e.key==='Tab'){e.preventDefault();complete();return}
+});
+function complete(){
+  const v=cmdEl.value,pos=cmdEl.selectionStart;const before=v.slice(0,pos);const m=before.match(/(\S*)$/);const word=m[1];
+  const first=!/\S\s/.test(before.replace(/^\s*sudo\s+/,'').replace(/.*[|;&]\s*/,''))&&!word.includes('/');
+  let cands=[];
+  if(first)cands=Object.keys(CMDS).concat(Object.keys(ALIASES)).filter(c=>c.startsWith(word)).map(c=>c+' ');
+  else{const i=word.lastIndexOf('/');const dirPart=i>=0?word.slice(0,i+1):'';const base=i>=0?word.slice(i+1):word;
+    const d=get(norm(dirPart||'.'));if(d&&d.t==='d')cands=Object.keys(d.t==='d'&&norm(dirPart||'.')==='/proc'?procFiles():d.k).filter(k=>k.startsWith(base)&&(base.startsWith('.')||!k.startsWith('.'))).map(k=>{const e=get(norm(dirPart+k));return dirPart+k+(e&&e.t==='d'?'/':' ')})}
+  if(!cands.length)return;
+  let common=cands[0];for(const c of cands)while(!c.startsWith(common))common=common.slice(0,-1);
+  if(common.length>word.length){cmdEl.value=before.slice(0,before.length-word.length)+common+v.slice(pos);return}
+  if(cands.length>1){print(promptStr()+v);print(cands.map(c=>c.trim()).join('  '))}
+}
+document.addEventListener('keydown',e=>{if(e.target===cmdEl||!RT.fg||!e.ctrlKey)return;if(e.key==='c'||e.key==='C'){e.preventDefault();interruptFg('INT')}else if(e.key==='z'||e.key==='Z'){e.preventDefault();interruptFg('TSTP')}});
+screen.addEventListener('mouseup',()=>{if(!window.getSelection().toString())cmdEl.focus()});
+
+/* ================= side panel ================= */
+function renderSide(){
+  const busy=RT.procs.reduce((s,p)=>s+p.cpu,0);
+  const cores=[0,0,0,0];let rem=busy;for(let i=0;i<4;i++){cores[i]=Math.min(100,rem);rem-=cores[i]}
+  const u=memUsed(),t=RT.temp;
+  $('stats').innerHTML=cores.map((c,i)=>`<span>cpu${i}</span><div class="bar"><div style="width:${c}%"></div></div><span>${Math.round(c)}%</span>`).join('')+
+    `<span>mem</span><div class="bar"><div style="width:${Math.min(100,u/MEM_TOTAL*100)}%"></div></div><span>${(Math.min(u,MEM_TOTAL)/1024).toFixed(1)}G</span>`+
+    `<span>temp</span><div class="bar ${t>70?'hot':''}"><div style="width:${Math.min(100,(t-30)/55*100)}%"></div></div><span>${t.toFixed(1)}°C</span>`+
+    `<span>load</span><span style="grid-column:span 2">${RT.load.map(x=>x.toFixed(2)).join('  ')}</span>`;
+  const list=[...RT.procs].filter(p=>!p.sys||p.pid===SHELL_PID||p.cpu>0.5).sort((x,y)=>(y.cpu-x.cpu)||(y.pid-x.pid)).slice(0,10);
+  $('ptable').innerHTML='<tr><th>PID</th><th>PPID</th><th>S</th><th>NI</th><th>%CPU</th><th>CMD</th></tr>'+list.map(p=>`<tr><td>${p.pid}</td><td>${p.ppid}</td><td class="st-${p.st}">${p.st}</td><td>${p.nice}</td><td>${p.cpu.toFixed(0)}</td><td class="cmd" title="${html(p.cmd)}">${html(p.cmd)}</td></tr>`).join('');
+  renderLeds();
+}
+const press=v=>{btnDown=v;$('btn4').classList.toggle('down',v);if(v)ev('button_pressed')};
+$('btn4').addEventListener('pointerdown',e=>{e.preventDefault();press(true)});
+['pointerup','pointerleave','pointercancel'].forEach(x=>$('btn4').addEventListener(x,()=>{if(btnDown)press(false)}));
+$('btn4').addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();press(true)}});
+$('btn4').addEventListener('keyup',()=>press(false));
+
+/* ================= labs ================= */
+function ev(name){if(!S.ev[name]){S.ev[name]=1}else S.ev[name]++}
+const has=n=>!!S.ev[n];
+const hasPrefix=p=>Object.keys(S.ev).some(k=>k.startsWith(p));
+const LABS=[
+ {t:'Meet your Pi',p:'Which kernel and hardware are we running? The <b>/proc</b> directory is not on the SD card — the kernel generates it on the fly.',
+  steps:['uname -a','cat /proc/cpuinfo','cat /proc/version','ls /proc','lscpu'],
+  q:'How many CPU cores does the Pi have? Which architecture is it (look at <code>uname -m</code>)?',
+  ok:()=>has('cmd_uname')&&has('read:/proc/cpuinfo')},
+ {t:'The file system tree',p:'Everything is a file. Create your own directory and a file inside it.',
+  steps:['pwd','ls -la','cd /','ls','cd ~','mkdir lab1','echo "OS is fun" > lab1/notes.txt','cat lab1/notes.txt','tree ~'],
+  q:'What is the difference between an absolute path (<code>/home/pi</code>) and a relative path (<code>lab1</code>)?',
+  ok:()=>{const n=get('/home/pi/lab1/notes.txt');return!!(n&&n.c.trim())}},
+ {t:'Users & permissions',p:'The kernel checks <b>owner / group / others</b> bits on every access. <code>root</code> bypasses them.',
+  steps:['ls -l ~/os-lab','./os-lab/hello.sh','chmod u+x ~/os-lab/hello.sh','ls -l ~/os-lab/hello.sh','~/os-lab/hello.sh','cat /etc/shadow','sudo cat /etc/shadow','id'],
+  q:'Why could you not run <code>hello.sh</code> at first? What does <code>-rwxr-xr--</code> mean in numbers?',
+  ok:()=>has('exec:/home/pi/os-lab/hello.sh')&&has('denied:/etc/shadow')&&has('sudo')},
+ {t:'Processes & PIDs',p:'A process is a program in execution. Every process has a PID and a parent (PPID).',
+  steps:['ps','sleep 300 &','ps','ps -ef','pstree -p','cat /proc/$$/status','kill %1','jobs'],
+  q:'Who is the parent of your <code>sleep</code>? Who is PID 1 and who is its parent?',
+  ok:()=>has('bg_sleep')&&(has('killed_sleep'))&&has('pstree')},
+ {t:'Signals & job control',p:'Ctrl+C sends SIGINT, Ctrl+Z sends SIGTSTP. A stopped process is in state <b>T</b>.',
+  steps:['sleep 100','(press Ctrl+Z)','jobs','bg','ps -o pid,stat,cmd','kill -STOP %1','ps -o pid,stat,cmd','kill -CONT %1','fg','(press Ctrl+C)'],
+  q:'What is the difference between SIGTERM (15) and SIGKILL (9)? Which one can a program catch?',
+  ok:()=>has('ctrl_z')&&has('bg')&&has('fg')&&has('sigstop')&&has('sigcont')},
+ {t:'CPU scheduling & nice',p:'<code>yes &gt; /dev/null</code> never blocks, so it always wants the CPU. Start more hogs than there are cores and watch the scheduler share the time.',
+  steps:['yes > /dev/null &','yes > /dev/null &','yes > /dev/null &','yes > /dev/null &','yes > /dev/null &','yes > /dev/null &','top','renice -n 19 -p <PID>','top','vcgencmd measure_temp','killall yes'],
+  q:'With 6 hogs on 4 cores, how much CPU does each get? What happened after renice 19? Why is the load average > 4?',
+  ok:()=>has('renice_contended')&&has('killall')},
+ {t:'fork(), wait() and zombies',p:'Read the C source first. A child that has exited but was not <code>wait()</code>ed for becomes a <b>zombie</b>.',
+  steps:['cat ~/os-lab/fork_demo.c','cd ~/os-lab','./fork_demo','cat zombie_demo.c','./zombie_demo &','ps -o pid,ppid,stat,cmd','kill -9 <zombie PID>','ps -o pid,ppid,stat,cmd','kill <parent PID>','ps -o pid,ppid,stat,cmd'],
+  q:'Why does <code>kill -9</code> not remove the zombie? Who finally reaps it after you kill the parent?',
+  ok:()=>has('fork')&&has('zombie_made')&&has('zombie_reaped')},
+ {t:'Memory',p:'The Pi has 4 GB of RAM and a small swap file. When memory runs out, the kernel’s <b>OOM killer</b> picks a victim.',
+  steps:['free -h','cat /proc/meminfo','cd ~/os-lab','./memhog 1500 &','free -h','./memhog 3000','sudo dmesg | tail -3','kill %1','free -h'],
+  q:'Explain the difference between <i>free</i> and <i>available</i>. Why was the second memhog killed?',
+  ok:()=>has('bg_memhog')&&has('oom')&&has('free')},
+ {t:'Pipes & redirection',p:'The shell connects processes with pipes (<code>|</code>) — one process’s stdout becomes the next one’s stdin.',
+  steps:['ps aux | grep root','ps aux | grep root | wc -l','ls -l /etc > ~/etc.txt','cat ~/etc.txt','history | tail -5','cat /etc/passwd | cut -d: -f1 | sort'],
+  q:'How many processes are involved in a 3-stage pipeline? What does <code>&gt;</code> do to the file descriptor 1?',
+  ok:()=>has('pipe3')&&!!get('/home/pi/etc.txt')},
+ {t:'GPIO: the OS talks to hardware',p:'User programs reach the hardware only through the kernel (drivers, <code>/dev/gpiomem</code>). Turn the LEDs on, read the button, then blink from a process.',
+  steps:['pinctrl','pinctrl set 17 op dh','pinctrl set 22 op dh','pinctrl set 17 dl','pinctrl get 4','(hold BTN on the board and run again) pinctrl get 4','python3 ~/os-lab/blink.py &','ps -o pid,stat,cmd','kill %1','ls -l /dev/gpiomem'],
+  q:'The button reads <code>hi</code> when NOT pressed. Why? (hint: pull-up). What happened to the LED when you killed the blink process?',
+  ok:()=>has('pin_set_17_1')&&has('pin_get_4_0')&&has('killed_blink')},
+];
+function renderLabs(){
+  $('labs').innerHTML=LABS.map((l,i)=>`<details ${i===openLab()?'open':''} class="${S.done[i]?'done':''}" data-i="${i}"><summary><span class="n">${String(i+1).padStart(2,'0')}</span>${l.t}<span class="chk">${S.done[i]?'✓ done':'○'}</span></summary>
+   <p>${l.p}</p><ol>${l.steps.map(s=>s.startsWith('(')?`<li><i>${s}</i></li>`:`<li><code class="run" title="Click to type">${html(s)}</code></li>`).join('')}</ol><div class="q"><b>Think:</b> ${l.q}</div></details>`).join('');
+  const n=Object.keys(S.done).length;$('score').textContent=n+' / '+LABS.length;$('pbar').style.width=n/LABS.length*100+'%';
+}
+function openLab(){for(let i=0;i<LABS.length;i++)if(!S.done[i])return i;return-1}
+function checkLabs(){let ch=false;LABS.forEach((l,i)=>{if(!S.done[i]&&l.ok()){S.done[i]=1;ch=true;toast('Lab '+(i+1)+' complete: '+l.t)}});if(ch){save();renderLabs()}}
+function toast(s){const t=$('toast');t.textContent=s;t.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('show'),2600)}
+$('labs').addEventListener('click',e=>{const c=e.target.closest('code.run');if(!c)return;if(RT.fg||RT.busy)return;cmdEl.value=c.textContent.replace(/<PID>|<zombie PID>|<parent PID>/,'');cmdEl.focus()});
+
+/* ================= boot ================= */
+function boot(fresh){
+  S=(!fresh&&load())||freshState();
+  if(S.users)for(const u of S.users)GROUPS[u]=[u,'users'];
+  RT.procs=sysProcs();RT.jobs=[];RT.fg=null;RT.notices=[];RT.temp=44.5;RT.throttle=false;
+  if(S.user==='root'&&!S.prevUser)S.prevUser='pi';
+  outEl.innerHTML='';
+  print(`Linux ${HOST} 6.6.51+rpt-rpi-v8 #1 SMP PREEMPT Debian 1:6.6.51-1+rpt3 aarch64\n\nThe programs included with the Debian GNU/Linux system are free software.\n${col(90,'Simulated Raspberry Pi 4 · ESOF301 Operating Systems lab · nothing you type leaves your browser')}\n\nLast login: ${new Date(Date.now()-86400e3).toString().slice(0,24)} from 10.0.0.12\nType ${col('1;33','help')} to see the commands. Lab sheets are on the right.`);
+  renderLabs();renderSide();showPrompt();cmdEl.focus();
+}
+$('reset').addEventListener('click',()=>{const b=$('reset');if(b.dataset.arm){delete b.dataset.arm;b.textContent='Reset the Pi';try{localStorage.removeItem('pilab-v1')}catch(e){}boot(true)}else{b.dataset.arm=1;b.textContent='Click again to wipe everything';setTimeout(()=>{delete b.dataset.arm;b.textContent='Reset the Pi'},3000)}});
+$('theme').addEventListener('click',()=>{const r=document.documentElement;const dark=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;r.dataset.theme=dark?'light':'dark'});
+boot(false);
+</script>
+</body>
+</html>
