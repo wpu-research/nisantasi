@@ -60,8 +60,20 @@ button{font:inherit;cursor:pointer}
 .labs h2{font-size:1.2rem}.labs h2 .ok{color:var(--ok);font-weight:600}.labs p{font-size:15px}
 .labs ol{list-style:decimal;margin:12px 0;padding-left:26px;font-size:14px}.labs ol ::marker{color:var(--muted)}
 .labs li{margin:5px 0}
-code.run{font:13px var(--fm);background:var(--sunk);border:1px solid var(--line);border-radius:5px;padding:2px 7px;cursor:pointer;white-space:normal;overflow-wrap:anywhere}
-code.run:hover{border-color:var(--accent);color:var(--accent)}
+code.run{font:13px var(--fm);background:var(--sunk);border:1px solid var(--line);border-radius:5px;padding:2px 7px;white-space:normal;overflow-wrap:anywhere}
+.tour{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}.tour.idle{box-shadow:none;border-color:var(--line)}
+.tour h2 span{font:600 12px var(--fm)}.tour p{margin:6px 0;font-size:14.5px}
+.tprog{height:5px;background:var(--sunk);border-radius:3px;overflow:hidden;margin:-2px 0 10px}.tprog u{display:block;height:100%;background:var(--accent);transition:width .3s}
+.tdone{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 8px;padding:0;list-style:none;font:12px var(--fm);color:var(--muted)}.tdone li{background:var(--sunk);border-radius:4px;padding:1px 6px}.tdone li::before{content:'✓ ';color:var(--ok)}
+.tnote{border-left:3px solid var(--ok);background:var(--sunk);border-radius:0 6px 6px 0;padding:7px 10px;margin:0 0 10px;font-size:14px}.tnote b{color:var(--ok)}
+.tstep{border:1px solid var(--line);border-radius:10px;padding:10px 12px;animation:tin .35s}.tstep h3{font:700 15px var(--fd);margin:0 0 2px}
+.tstep code.run{display:block;margin:8px 0 6px;padding:7px 10px;font-size:14px;border-color:var(--accent)}.tstep small,.thint{color:var(--muted);font-size:12.5px}
+.thint{margin:8px 0 0!important;color:var(--accent)}
+.tctl{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.tctl button{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:5px 12px;font-size:13.5px}
+.tctl .go:disabled{opacity:.45;cursor:not-allowed}.tctl .go{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.tsum{margin:8px 0 0;padding:0;list-style:none;font-size:13.5px;display:grid;grid-template-columns:auto 1fr;gap:3px 10px}.tsum code{font:12.5px var(--fm)}
+@keyframes tin{from{opacity:0;transform:translateY(-6px)}}@media(prefers-reduced-motion:reduce){.tstep{animation:none}}
+@media(max-width:700px){.grid>.tour{order:0;margin:0}}
 .q{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:14.5px}
 .progress{height:6px;background:var(--sunk);border-radius:3px;overflow:hidden;margin-bottom:8px}
 .progress div{height:100%;background:var(--ok);width:0;transition:width .4s}
@@ -69,6 +81,7 @@ code.run:hover{border-color:var(--accent);color:var(--accent)}
 .toast.show{opacity:1}
 .leftcol{min-width:0}
 .viz{margin-top:16px;margin-bottom:0}.viz .btn{height:34px;padding:0 12px;font-size:14px}.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px;margin-top:16px}.duo .card{margin:0}
+#voice{margin-left:auto;display:flex;align-items:center;gap:6px;border:1px solid #46566a;background:none;color:inherit;border-radius:6px;padding:2px 10px;font:500 13px var(--fb)}#voice:hover{border-color:#fff;color:#fff}#voice[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}#voice+#reset{margin-left:0}
 #reset{margin-left:auto;border:1px solid #46566a;background:none;color:inherit;border-radius:6px;padding:2px 10px;font:500 13px var(--fb)}#reset:hover{border-color:#fff;color:#fff}
 .vgrid{display:grid;grid-template-columns:1fr;gap:14px}
 @media (max-width:1180px){.vgrid{grid-template-columns:1fr}}
@@ -103,7 +116,7 @@ code.run:hover{border-color:var(--accent);color:var(--accent)}
 <div class="grid">
   <div class="leftcol">
   <section class="term" aria-label="Terminal">
-    <div class="tbar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><span class="t" id="ttitle">pi@raspberrypi: ~</span><button id="reset">Reset the Pi</button></div>
+    <div class="tbar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><span class="t" id="ttitle">pi@raspberrypi: ~</span><button id="voice" aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg><span></span></button><button id="reset">Reset the Pi</button></div>
     <div id="screen"><div id="out"></div><div id="inline"><span class="p" id="prompt"></span><input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="command"></div></div>
     <div id="editor" hidden><div class="eh" id="ehead">GNU nano 7.2</div><textarea id="etext" spellcheck="false"></textarea><div class="ef">^S Save &nbsp; ^X Exit &nbsp; (Esc also exits)</div></div>
   <div class="toast" id="toast"></div>
@@ -127,7 +140,7 @@ code.run:hover{border-color:var(--accent);color:var(--accent)}
     </div>
     </div>
   </div>
-  <aside><div class="card labs" id="labs"></div></aside>
+  <aside><div class="card tour" id="tour"></div><div class="card labs" id="labs"></div></aside>
 </div>
 <div class="card viz">
     <h2>Inside the Pi <span><button class="btn" id="vreplay">Replay</button> <button class="btn" id="vview">Reset view</button></span></h2>
@@ -199,6 +212,7 @@ function defaultFS(){
     }),
     home:D({pi:D({
       '.bashrc':P('# ~/.bashrc\nalias ll="ls -l"\nexport PS1="\\u@\\h:\\w\\$ "\n'),
+      Desktop:D({},0o755,'pi'),
       Documents:D({},0o755,'pi'),
       'os-lab':D({
         'README.txt':P('ESOF301 OS LAB FILES\n====================\nhello.sh      a tiny shell script (is it executable?)\nfork_demo     compiled C program: fork() + wait()\nzombie_demo   compiled C program: fork() WITHOUT wait()\nmemhog        allocates memory:  ./memhog <MB>\nblink.py      blinks the LED on GPIO17\ncpu_hog.c     source of a CPU-bound loop (like `yes`)\n'),
@@ -884,7 +898,7 @@ async function submit(){
     try{await runLine(line)}catch(e){print('internal error: '+e.message)}
     RT.busy=false}
   for(const n of RT.notices.splice(0))print(n);
-  save();checkLabs();
+  save();checkLabs();tourCheck(line);
   if($('editor').hidden)showPrompt();
 }
 cmdEl.addEventListener('keydown',e=>{
@@ -980,11 +994,90 @@ const LABS=[
 ];
 if(TR)LABS.forEach((l,i)=>{const x=PILABS[i];l.t=x.t[0];l.p=x.p;l.q=x.q;l.steps=l.steps.map(s=>s.replace('(press Ctrl+Z)','(Ctrl+Z’ye bas)').replace('(press Ctrl+C)','(Ctrl+C’ye bas)').replace('(hold BTN on the board and run again)','(karttaki BTN’yi basılı tutup yeniden çalıştır)'))});
 function renderLabs(){const l=LABS[WANT],d=S.done[WANT];
-  $('labs').innerHTML=`<h2>${tt('Lab','Lab')} ${WANT+1}<span class="${d?'ok':''}">${d?tt('✓ tamamlandı','✓ completed'):tt('komutlara tıkla ya da yaz','click or type the commands')}</span></h2><p>${l.p}</p><ol>${l.steps.map(s=>s.startsWith('(')?`<li><i>${s}</i></li>`:`<li><code class="run" title="${tt('Terminale yazmak için tıkla','Click to type')}">${html(s)}</code></li>`).join('')}</ol><div class="q"><b>${tt('Düşün:','Think:')}</b> ${l.q}</div>`;
+  $('labs').innerHTML=`<h2>${tt('Lab','Lab')} ${WANT+1}<span class="${d?'ok':''}">${d?tt('✓ tamamlandı','✓ completed'):tt('komutları terminale yaz','type the commands in the terminal')}</span></h2><p>${l.p}</p><ol>${l.steps.map(s=>s.startsWith('(')?`<li><i>${s}</i></li>`:`<li><code class="run">${html(s)}</code></li>`).join('')}</ol><div class="q"><b>${tt('Düşün:','Think:')}</b> ${l.q}</div>`;
 }
 function checkLabs(){let ch=false;LABS.forEach((l,i)=>{if(!S.done[i]&&l.ok()){S.done[i]=1;ch=true;toast(tt('Lab '+(i+1)+' tamam: ','Lab '+(i+1)+' complete: ')+l.t)}});if(ch){save();renderLabs();tell({esof:'done'})}}
 function toast(s){const t=$('toast');t.textContent=s;t.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('show'),2600)}
-$('labs').addEventListener('click',e=>{const c=e.target.closest('code.run');if(!c)return;if(RT.fg||RT.busy)return;cmdEl.value=c.textContent.replace(/<PID>|<zombie PID>|<parent PID>/,'');cmdEl.focus()});
+
+/* ================= rehberli tur =================
+   Tur bitince localStorage 'esof301:tour-done' anahtarına bitiş zamanı yazılır (Pi sıfırlansa da kalır); aynı alan adındaki başka sayfalar bunu okuyabilir.
+   Sağ üstteki kutu adım adım komut verir; komut çalışınca çıktıyı açıklayan notla sıradaki kutu açılır.
+   Durum S.tour içinde durur (lab sayfaları arasında sürer). ok(l): l = yazılan satır, boşlukları sadeleştirilmiş. */
+const HOME='/home/pi',DESK=HOME+'/Desktop',PRJ=DESK+'/esof301',tfile=n=>get(PRJ+'/'+n),tc=x=>`<code>${html(x)}</code>`;
+const sleeper=()=>RT.jobs.find(j=>/^sleep\b/.test(j.cmd));
+const TOUR=[
+ {c:'pwd',t:tt('Neredeyiz?','Where are we?'),d:tt('Kabuk (bash) da bir süreçtir ve her sürecin bir <b>çalışma dizini</b> vardır. Önce onu soralım.','The shell (bash) is a process too, and every process has a <b>working directory</b>. Ask for it first.'),
+  ok:l=>l==='pwd',a:()=>tt(`Çıktı ${tc(S.cwd)}: şu an bu dizindesin. ${tc('/')} ile başlayan yol <b>mutlak yoldur</b>, kökten başlar.`,`The output is ${tc(S.cwd)}: that is where you are. A path that starts with ${tc('/')} is an <b>absolute path</b>, counted from the root.`)},
+ {c:'ls',t:tt('Burada ne var?','What is in here?'),d:tt('Bulunduğun dizinin içindekileri listele.','List what the current directory holds.'),
+  ok:l=>/^ls( -\w+)?$/.test(l),a:()=>tt('Mavi adlar dizindir: <b>Desktop</b>, <b>Documents</b>, <b>os-lab</b>. Kabuk bu listeyi çekirdekten bir sistem çağrısıyla aldı.','The blue names are directories: <b>Desktop</b>, <b>Documents</b>, <b>os-lab</b>. The shell got this list from the kernel through a system call.')},
+ {c:'cd ~/Desktop',t:tt('Masaüstüne git','Go to the desktop'),d:tt(`${tc('cd')} çalışma dizinini değiştirir. ${tc('~')} ev dizininin kısaltmasıdır.`,`${tc('cd')} changes the working directory. ${tc('~')} is short for your home directory.`),
+  ok:()=>S.cwd===DESK,a:()=>tt(`Çıktı yok, ama komut satırı ${tc('~/Desktop')} oldu. ${tc('cd')} ayrı bir program değil, kabuğun kendi komutudur: bir süreç yalnız kendi dizinini değiştirebilir.`,`No output, but the prompt now shows ${tc('~/Desktop')}. ${tc('cd')} is not a separate program, it is built into the shell: a process can only change its own directory.`)},
+ {c:'mkdir esof301',t:tt('Proje klasörünü oluştur','Create the project folder'),d:tt('Projemiz masaüstünde, kendi dizininde dursun.','Our project will live in its own directory on the desktop.'),
+  ok:()=>{const n=get(PRJ);return!!n&&n.t==='d'},a:()=>tt(`${tc('mkdir')} çekirdekten yeni bir dizin istedi. Dosya sistemi ağacına bir dal eklendi.`,`${tc('mkdir')} asked the kernel for a new directory. The file system tree has one more branch.`)},
+ {c:'cd esof301',t:tt('Projenin içine gir','Step into the project'),d:tt(`Bu kez <b>göreli yol</b> kullanıyoruz: ${tc('/')} ile başlamıyor, bulunduğun dizine göre çözülür.`,`This time we use a <b>relative path</b>: it does not start with ${tc('/')}, so it is resolved from where you are.`),
+  ok:()=>S.cwd===PRJ,a:()=>tt(`Komut satırı ${tc('~/Desktop/esof301')} oldu. Bundan sonra oluşturduğun her şey buraya düşer.`,`The prompt now shows ${tc('~/Desktop/esof301')}. Whatever you create from now on lands here.`)},
+ {c:'echo "ESOF301 OS project" > README.txt',t:tt('İlk dosyayı yaz','Write the first file'),d:tt(`${tc('echo')} normalde ekrana yazar. ${tc('>')} çıktıyı ekran yerine bir dosyaya <b>yönlendirir</b>.`,`${tc('echo')} normally prints to the screen. ${tc('>')} <b>redirects</b> that output into a file instead.`),
+  ok:()=>{const n=tfile('README.txt');return!!(n&&n.c.trim())},a:()=>tt(`Ekranda bir şey çıkmadı, çünkü çıktı dosyaya gitti. Kabuk, ${tc('echo')} çalışmadan önce 1 numaralı dosya tanıtıcısını (stdout) README.txt’ye bağladı.`,`Nothing appeared on screen because the output went into the file. Before running ${tc('echo')}, the shell pointed file descriptor 1 (stdout) at README.txt.`)},
+ {c:'cat README.txt',t:tt('Dosyayı oku','Read the file'),d:tt('Yazdığımız gerçekten dosyada mı? İçeriğini ekrana dök.','Did the text really reach the file? Print its contents.'),
+  ok:l=>/^cat\s+\S*README\.txt$/.test(l),a:()=>tt(`${tc('cat')} dosyayı açtı, okudu, ekrana yazdı: open, read, write sistem çağrıları.`,`${tc('cat')} opened the file, read it and wrote it to the screen: the open, read and write system calls.`)},
+ {c:'ls -l',t:tt('Ayrıntılı liste','The long listing'),d:tt('Dosyanın sahibini, boyutunu ve <b>izinlerini</b> görelim.','Look at the owner, the size and the <b>permissions</b> of the file.'),
+  ok:l=>/^ls\s+-\w*l/.test(l),a:()=>tt(`${tc('-rw-r--r--')}: sahip okur ve yazar, grup ile diğerleri yalnız okur. Sonraki iki sütun sahip ve grup: ${tc('pi pi')}.`,`${tc('-rw-r--r--')}: the owner may read and write, group and others may only read. The next two columns are owner and group: ${tc('pi pi')}.`)},
+ {c:`echo 'echo "Hello from $USER, PID $$"' > run.sh`,t:tt('Bir betik yaz','Write a script'),d:tt('Betik, içinde komutlar olan düz bir metin dosyasıdır. Tek tırnak sayesinde <code>$USER</code> şimdi değil, betik çalışırken açılır.','A script is a plain text file with commands in it. The single quotes keep <code>$USER</code> from being expanded now; it is expanded when the script runs.'),
+  ok:()=>{const n=tfile('run.sh');return!!(n&&n.c.trim())},a:()=>tt(`${tc('run.sh')} oluştu. İstersen ${tc('cat run.sh')} ile içine bakabilirsin.`,`${tc('run.sh')} now exists. You can look inside with ${tc('cat run.sh')} if you like.`)},
+ {c:'./run.sh',t:tt('Betiği çalıştırmayı dene','Try to run the script'),d:tt(`${tc('./')} "bu dizindeki dosya" demektir. Bakalım çekirdek çalıştırmamıza izin verecek mi.`,`${tc('./')} means "the file in this directory". Let us see whether the kernel lets us run it.`),
+  ok:l=>l==='./run.sh'&&!!tfile('run.sh'),a:()=>can(tfile('run.sh'),1)?tt('Betik çalıştı, çünkü çalıştırma (x) bitini önceden vermişsin. O bit olmasaydı çekirdek <b>Permission denied</b> derdi.','The script ran because you had already given it the execute (x) bit. Without that bit the kernel would say <b>Permission denied</b>.'):tt(`<b>Permission denied.</b> Hata değil, ders: dosyada çalıştırma (x) biti yok, çekirdek de bu yüzden çalıştırmayı reddetti.`,`<b>Permission denied.</b> Not a bug, a lesson: the file has no execute (x) bit, so the kernel refused to run it.`)},
+ {c:'chmod +x run.sh',t:tt('Çalıştırma izni ver','Grant execute permission'),d:tt(`${tc('chmod')} dosyanın izin bitlerini değiştirir. ${tc('+x')} çalıştırma bitini ekler.`,`${tc('chmod')} changes the permission bits of a file. ${tc('+x')} adds the execute bit.`),
+  ok:()=>{const n=tfile('run.sh');return!!n&&can(n,1)},a:()=>tt(`İzinler artık ${tc('-rwxr-xr-x')}. ${tc('ls -l')} ile kendin de bakabilirsin.`,`The permissions are now ${tc('-rwxr-xr-x')}. Check with ${tc('ls -l')} if you like.`)},
+ {c:'./run.sh',t:tt('Şimdi çalıştır','Run it now'),d:tt('Aynı komut, bu kez izin var.','The same command, this time with permission.'),
+  ok:l=>{const n=tfile('run.sh');return l==='./run.sh'&&!!n&&can(n,1)},a:()=>tt(`Çalıştı. Kabuk betik için yeni bir süreç başlattı; ${tc('$USER')} kullanıcı adına, ${tc('$$')} sürecin PID’sine dönüştü.`,`It ran. The shell started a new process for the script; ${tc('$USER')} became your user name and ${tc('$$')} the PID of the process.`)},
+ {c:'uname -a',t:tt('Hangi çekirdek?','Which kernel?'),d:tt('Projeden biraz başımızı kaldıralım: altımızda hangi işletim sistemi çalışıyor?','Look up from the project for a moment: which operating system is running underneath?'),
+  ok:l=>/^uname\b/.test(l),a:()=>tt(`<b>Linux 6.6</b> çekirdeği, ${tc('aarch64')} yani 64 bit ARM. Komutlarımızın hepsi bu çekirdeğe sistem çağrısı yapıyor.`,`The <b>Linux 6.6</b> kernel on ${tc('aarch64')}, that is 64-bit ARM. Every command we ran makes system calls into this kernel.`)},
+ {c:'sleep 60 &',t:tt('Arka planda bir süreç başlat','Start a background process'),d:tt(`${tc('sleep 60')} 60 saniye bekleyen bir süreçtir. Sondaki ${tc('&')} kabuğa "bitmesini bekleme" der.`,`${tc('sleep 60')} is a process that waits 60 seconds. The trailing ${tc('&')} tells the shell not to wait for it.`),
+  ok:l=>/^sleep\s+\d+\s*&$/.test(l)&&!!sleeper(),a:()=>{const j=sleeper();return tt(`${tc(`[${j.id}] ${j.pid}`)}: iş numarası ${j.id}, süreç kimliği (PID) ${j.pid}. Kabuk <b>fork</b> ile bir çocuk süreç yarattı ve komut satırını hemen geri verdi.`,`${tc(`[${j.id}] ${j.pid}`)}: job number ${j.id}, process ID (PID) ${j.pid}. The shell created a child with <b>fork</b> and gave the prompt back at once.`)}},
+ {c:'ps',t:tt('Süreçleri listele','List the processes'),d:tt('Bu terminalde şu an hangi süreçler var?','Which processes belong to this terminal right now?'),
+  ok:l=>/^ps\b/.test(l)&&!/\|/.test(l),a:()=>tt(`Listede ${tc('bash')}, ${tc('sleep')} ve ${tc('ps')} var. Her birinin ayrı bir PID’si olduğuna dikkat et.`,`The list shows ${tc('bash')}, ${tc('sleep')} and ${tc('ps')}. Notice that each has its own PID.`)},
+ {c:()=>'kill %'+((sleeper()||{}).id||1),t:tt('Süreci sonlandır','End the process'),d:tt(`${tc('kill')} bir sürece <b>sinyal</b> gönderir; varsayılanı SIGTERM’dir. ${tc('%1')} "1 numaralı iş" demektir.`,`${tc('kill')} sends a <b>signal</b> to a process; the default is SIGTERM. ${tc('%1')} means "job number 1".`),
+  ok:l=>/^(kill|killall)\b/.test(l)&&!sleeper(),a:()=>tt(`<b>Terminated</b>: çekirdek sinyali iletti, ${tc('sleep')} sonlandı. ${tc('ps')} yazarsan artık listede yok.`,`<b>Terminated</b>: the kernel delivered the signal and ${tc('sleep')} ended. Type ${tc('ps')} and it is gone from the list.`)},
+ {c:'free -h',t:tt('Bellek ne durumda?','How is memory doing?'),d:tt('Çekirdek belleği süreçler arasında paylaştırır. Ne kadarı dolu?','The kernel shares memory among the processes. How much is in use?'),
+  ok:l=>/^free\b/.test(l),a:()=>tt(`Pi’de yaklaşık 3,7 GiB bellek var. <b>available</b> sütunu, yeni bir programın gerçekten kullanabileceği miktardır.`,`The Pi has about 3.7 GiB of memory. The <b>available</b> column is what a new program could really use.`)},
+ {c:'df -h',t:tt('Disk ne durumda?','How is the disk doing?'),d:tt('Dosyalarımız SD karttaki dosya sisteminde duruyor. Ne kadar yer var?','Our files live in the file system on the SD card. How much room is there?'),
+  ok:l=>/^df\b/.test(l),a:()=>tt(`${tc('/dev/root')} kök dosya sistemidir ve ${tc('/')} dizinine bağlanmıştır. Projemiz de onun içinde.`,`${tc('/dev/root')} is the root file system, mounted on ${tc('/')}. Our project lives inside it.`)},
+ {c:'ps aux | wc -l',t:tt('İki komutu boruyla bağla','Connect two commands with a pipe'),d:tt(`${tc('|')} bir <b>borudur</b>: soldaki sürecin çıktısı sağdakinin girdisi olur. ${tc('wc -l')} satır sayar.`,`${tc('|')} is a <b>pipe</b>: the output of the process on the left becomes the input of the one on the right. ${tc('wc -l')} counts lines.`),
+  ok:l=>/^ps\b.*\|\s*wc\b/.test(l),a:()=>tt('Çıkan sayı, sistemdeki süreç sayısından bir fazladır (ilk satır başlıktır). İki süreç aynı anda çalıştı, aralarındaki boruyu çekirdek yönetti.','The number is one more than the processes on the system (the first line is the header). Two processes ran at once and the kernel managed the pipe between them.')},
+ {c:'history | tail -5',t:tt('Ne yazdığımıza bak','Look back at what we typed'),d:tt(`Kabuk yazdığın komutları saklar. ${tc('tail -5')} yalnız son beş satırı bırakır.`,`The shell keeps the commands you type. ${tc('tail -5')} keeps only the last five lines.`),
+  ok:l=>/^history\b/.test(l),a:()=>tt('Yine bir boru: geçmişin tamamı üretildi, sondaki beş satır ekrana ulaştı.','A pipe again: the whole history was produced and only its last five lines reached the screen.')},
+ {c:'cd ~',t:tt('Eve dön','Go back home'),d:tt('Projeyi dışarıdan görmek için ev dizinine dönelim.','Return to the home directory to see the project from outside.'),
+  ok:()=>S.cwd===HOME,a:()=>tt(`Komut satırı yeniden ${tc('~')} oldu.`,`The prompt is back to ${tc('~')}.`)},
+ {c:'tree Desktop',t:tt('Projeyi gör','See the project'),d:tt('Oluşturduğumuz her şeyi bir ağaç olarak çizdirelim.','Draw everything we created as a tree.'),
+  ok:l=>/^tree\b/.test(l),a:()=>tt(`İşte projen: bir dizin, bir metin dosyası, bir çalıştırılabilir betik.`,`There is your project: one directory, one text file, one executable script.`)},
+];
+const tcmd=s=>typeof s.c==='function'?s.c():s.c,mqT=matchMedia('(max-width:700px)');
+function placeTour(){const t=$('tour'),a=document.querySelector('aside'),g=document.querySelector('.grid');if(mqT.matches)g.prepend(t);else a.prepend(t)}
+mqT.addEventListener('change',placeTour);
+const LOCK=QS.get('lock')==='1';
+function startTour(){
+  if(RT.fg||RT.busy||LOCK&&!S.tour)return;
+  if(S.user!=='pi'){S.user='pi';S.prevUser=null}
+  const h=get(HOME);if(!h.k.Desktop)h.k.Desktop=D({},0o755,'pi');delete h.k.Desktop.k.esof301;
+  S.cwd=HOME;S.tour={i:0,note:'',miss:0};save();showPrompt();renderTour();cmdEl.focus({preventScroll:true});if(typeof vSay==='function'){vHold=Date.now()+400;vSay(vTour())}
+}
+function renderTour(){
+  const T=S.tour,el=$('tour'),n=TOUR.length;el.classList.toggle('idle',!T||T.hide||T.i>=n);
+  if(!T){el.innerHTML=`<h2>${tt('Rehberli tur','Guided tour')}<span>${n} ${tt('adım','steps')}</span></h2><p>${tt('Komutları tek tek yazarak masaüstünde küçük bir proje kur: dizin, dosya, betik, izin, süreç, bellek, boru. Her komuttan sonra çıktının ne anlama geldiğini bu kutu açıklar.','Build a small project on the desktop one command at a time: directory, file, script, permission, process, memory, pipe. After each command this box explains what the output means.')}</p>${LOCK?`<p class="thint">${tt('Tur, soldaki Proje yolundaki zorunlu dersleri dinleyince açılır.','The tour opens once you have listened to the required lessons in the Project path on the left.')}</p>`:''}<div class="tctl"><button class="go" data-a="start"${LOCK?' disabled':''}>${tt('Başla','Start')}</button></div>`;return}
+  if(T.hide){el.innerHTML=`<h2>${tt('Rehberli tur','Guided tour')}<span>${Math.min(T.i,n)} / ${n}</span></h2><div class="tctl"><button class="go" data-a="show">${T.i>=n?tt('Özeti göster','Show the summary'):tt('Tura devam et','Continue the tour')}</button></div>`;return}
+  const head=`<h2>${tt('Rehberli tur','Guided tour')}<span>${Math.min(T.i+1,n)} / ${n}</span></h2><div class="tprog"><u style="width:${Math.round(Math.min(T.i,n)/n*100)}%"></u></div>`,note=T.note?`<p class="tnote"><b>${tt('Az önce:','Just now:')}</b> ${T.note}</p>`:'',ctl=`<div class="tctl"><button data-a="start">${tt('Baştan başla','Start over')}</button><button data-a="hide">${tt('Kapat','Close')}</button></div>`;
+  if(T.i>=n){el.innerHTML=head+note+`<div class="tstep"><h3>${tt('Tur tamam','Tour complete')}</h3><p>${tt('Kullandığın komutlar:','The commands you used:')}</p><ul class="tsum">${[['pwd, cd, ls',tt('dizinler arasında gezinme','moving around directories')],['mkdir, echo >, cat',tt('dizin ve dosya oluşturma, okuma','creating and reading files')],['ls -l, chmod',tt('izinler','permissions')],['./run.sh',tt('program çalıştırma','running a program')],['sleep &, ps, kill',tt('süreçler ve sinyaller','processes and signals')],['free, df, uname',tt('bellek, disk, çekirdek','memory, disk, kernel')],['|',tt('boru: süreçleri bağlama','pipe: connecting processes')]].map(([a,b])=>`<li><code>${html(a)}</code></li><li>${b}</li>`).join('')}</ul><p>${tt(`Artık kendi projene başlamaya hazırsın: ${tc('mkdir')} ile kendi dizinini aç ve aynı adımları kendi dosyalarınla yinele. Lab föyleri bu komutları tek tek derinleştirir.`,`You are ready to start your own project: make your own directory with ${tc('mkdir')} and repeat these steps with your own files. The lab sheets go deeper into each command.`)}</p></div>`+ctl;return}
+  const s=TOUR[T.i],done=TOUR.slice(Math.max(0,T.i-3),T.i);
+  el.innerHTML=head+(done.length?`<ul class="tdone" aria-label="${tt('Biten adımlar','Finished steps')}">${done.map(x=>`<li>${html(typeof x.c==='function'?'kill':x.c.length>22?x.c.split(' ')[0]+' …':x.c)}</li>`).join('')}</ul>`:'')+note+
+    `<div class="tstep"><h3>${T.i+1}. ${s.t}</h3><p>${s.d}</p><code class="run">${html(tcmd(s))}</code><small>${tt('Komutu terminale kendin yaz, sonra Enter’a bas.','Type the command in the terminal yourself, then press Enter.')}</small>${T.miss?`<p class="thint">${tt('Bu komut başka bir iş yaptı, sorun değil. Bu adım için yukarıdaki komutu çalıştır.','That command did something else, which is fine. For this step, run the command above.')}</p>`:''}</div>`+ctl;
+}
+function tourCheck(line){
+  const T=S.tour;if(!T||T.i>=TOUR.length)return;const l=line.trim().replace(/\s+/g,' ');if(!l)return;
+  let ok=false;try{ok=!!TOUR[T.i].ok(l)}catch(e){}
+  if(ok){T.note=TOUR[T.i].a();T.i++;T.miss=0;T.hide=false;if(T.i>=TOUR.length){toast(tt('Tur tamam','Tour complete'));try{localStorage.setItem('esof301:tour-done',new Date().toISOString())}catch(e){}tell({esof:'tour-done'})}}else T.miss=1;
+  save();renderTour();if(ok&&typeof vSay==='function'){vHold=Date.now()+400;vSay(vTour())}
+}
+$('tour').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;if(a==='start')startTour();else{S.tour.hide=a==='hide';save();renderTour();if(a==='show')cmdEl.focus({preventScroll:true})}});
 
 /* ================= boot ================= */
 function boot(fresh){
@@ -994,10 +1087,36 @@ function boot(fresh){
   if(S.user==='root'&&!S.prevUser)S.prevUser='pi';
   outEl.innerHTML='';
   print(`Linux ${HOST} 6.6.51+rpt-rpi-v8 #1 SMP PREEMPT Debian 1:6.6.51-1+rpt3 aarch64\n\nThe programs included with the Debian GNU/Linux system are free software.\n${col(90,'Simulated Raspberry Pi 4 · ESOF301 Operating Systems lab · nothing you type leaves your browser')}\n\nLast login: ${new Date(Date.now()-86400e3).toString().slice(0,24)} from 10.0.0.12\n${tt(`Komutları görmek için ${col('1;33','help')} yaz. Lab föyü sağda.`,`Type ${col('1;33','help')} to see the commands. The lab sheet is on the right.`)}`);
-  renderLabs();renderSide();showPrompt();cmdEl.focus({preventScroll:true});
+  renderLabs();placeTour();renderTour();renderSide();showPrompt();cmdEl.focus({preventScroll:true});
 }
 $('reset').addEventListener('click',()=>{const b=$('reset');if(b.dataset.arm){delete b.dataset.arm;b.textContent=tt('Pi’yi sıfırla','Reset the Pi');try{localStorage.removeItem('pilab-v1')}catch(e){}boot(true);tell({esof:'done'})}else{b.dataset.arm=1;b.textContent=tt('Her şeyi silmek için yeniden tıkla','Click again to wipe everything');setTimeout(()=>{delete b.dataset.arm;b.textContent=tt('Pi’yi sıfırla','Reset the Pi')},3000)}});
 boot(false);
+/* ================= sesli anlatım =================
+   Tarayıcının kendi sesi (Web Speech). Açıkken her komuttan sonra açıklamayı okur: tur ilerlediyse tur kutusunu
+   (az önce + sıradaki adım), ilerlemediyse "Inside the Pi" açıklamasını (komutun tanımı + düz sözlerle anlatım). */
+const SY=window.speechSynthesis;let vOn=false,vUtt=null,vId=0,vHold=0;
+const vVoices=()=>SY.getVoices().filter(v=>v.lang.toLowerCase().startsWith(TR?'tr':'en'));
+const vPick=()=>{const v=vVoices(),f=r=>v.find(x=>r.test(x.name+' '+x.lang));return f(/natural|neural/i)||f(/google|online|premium|enhanced/i)||f(/en[-_]US|tr[-_]TR/i)||v[0]};
+const vText=h=>{const d=document.createElement('div');d.innerHTML=h;return d.textContent.replace(/\s*→\s*/g,', ').replace(/\s*·\s*/g,', ').replace(/\$\$/g,'PID').replace(/\s+/g,' ').trim()};
+function vSay(text){
+  if(!vOn||!SY)return;const id=++vId;SY.cancel();
+  const list=text.split(/(?<=[.!?])\s+(?=[\p{Lu}\d"“(])/u).filter(x=>/[\p{L}\p{N}]/u.test(x)),next=()=>{if(id!==vId||!vOn||!list.length)return;
+    const u=vUtt=new SpeechSynthesisUtterance(list.shift()),v=vPick();if(v)u.voice=v;u.lang=v?v.lang:TR?'tr-TR':'en-US';u.onend=next;
+    u.onerror=e=>{if(id===vId&&e.error!=='interrupted'&&e.error!=='canceled')vSet(false)};SY.speak(u)};
+  next();
+}
+function vSet(on){
+  if(on&&SY.getVoices().length&&!vVoices().length){toast(tt('Bu cihazda Türkçe ses yok. İngilizce anlatım için sayfayı EN’e çevir.','No English voice is installed on this device.'));on=false}
+  vOn=on;try{localStorage.setItem('pilab-voice',on?'1':'')}catch(e){}
+  const b=$('voice');b.setAttribute('aria-pressed',on);b.lastChild.textContent=on?tt('Ses açık','Sound on'):tt('Sesli anlat','Read aloud');
+  if(!on){vId++;SY.cancel()}else vSayNow();
+}
+const vTour=()=>{const T=S.tour;if(!T||T.hide)return'';const s=TOUR[T.i];return vText((T.note?tt('Az önce: ','Just now: ')+T.note+' ':'')+(s?`${tt('Sıradaki adım','Next step')}: ${s.t.replace(/[.?!]$/,'')}. ${s.d}`:tt('Tur tamam. Artık kendi projene başlamaya hazırsın.','Tour complete. You are ready to start your own project.')))};
+const vViz=()=>vText($('vstory').innerHTML);
+function vSayNow(){vSay(vTour()||vViz())}
+if(SY){SY.getVoices();const b=$('voice');b.hidden=false;b.title=tt('Komut açıklamalarını sesli oku','Read the command explanations aloud');b.addEventListener('click',()=>{vSet(!vOn);cmdEl.focus({preventScroll:true})});
+  let on=false;try{on=!!localStorage.getItem('pilab-voice')}catch(e){}vOn=on;b.setAttribute('aria-pressed',on);b.lastChild.textContent=on?tt('Ses açık','Sound on'):tt('Sesli anlat','Read aloud');
+  new MutationObserver(()=>{if(Date.now()>vHold)vSay(vViz())}).observe($('vstory'),{childList:true,characterData:true,subtree:true});addEventListener('pagehide',()=>SY.cancel())}
 window.__S=()=>S;
 </script>
 <script src="vendor/three.min.js"></script>

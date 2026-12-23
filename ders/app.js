@@ -13,10 +13,53 @@ const key=(l,i)=>l.id+'.'+i;
 const labDone=()=>{try{return JSON.parse(localStorage.getItem('pilab-v1')).done||{}}catch{return{}}};
 /* Simülatör ve lab sayfaları: #/dil/sim/<k> ve #/dil/lab/<1-10>; ortak kabukta, iframe içinde açılır */
 const LABPAGE='pi.html',L01=()=>LANG==='tr'?0:1;let ext=null;
-const EXT={sim:SIMS.map((x,i)=>({...x,i,y:'sim',h:x.k,src:()=>`sim.html?k=${x.k}&lang=${LANG}`})),lab:PILABS.map((x,i)=>({...x,i,y:'lab',h:i+1,src:()=>`${LABPAGE}?lang=${LANG}&lab=${i+1}`}))};
+const EXT={sim:SIMS.map((x,i)=>({...x,i,y:'sim',h:x.k,src:()=>`sim.html?k=${x.k}&lang=${LANG}`})),lab:PILABS.map((x,i)=>({...x,i,y:'lab',h:i+1,src:()=>`${LABPAGE}?lang=${LANG}&lab=${i+1}&lock=${reqDone()?0:1}`}))};
 const LABCH=COURSE.length-1,xCh=x=>x.y==='lab'?LABCH:C[cur].ch,ALLX=[...EXT.sim,...EXT.lab],xUrl=(x,l=LANG)=>`#/${l}/${x.y}/${x.h}`,xName=x=>x.y==='lab'?`Lab ${x.i+1}`:_('Simülatör','Simulator');
 const xDone=x=>x.y==='lab'?!!labDone()[x.i]:seen.has('sim.'+x.k);
 const count=l=>l.steps.filter((s,i)=>seen.has(key(l,i))).length;
+/* Proje yolu: projeyi almak için zorunlu derslerin her adımı sesli anlatımla sonuna kadar dinlenir, sonra Pi rehberli turu bitirilir.
+   Zorunlu dersler = Pi lablarının bağlı olduğu dersler (labs.js, PILABS[].l). Durum localStorage 'esof301:gate' anahtarına JSON olarak yazılır:
+   {lessons:[biten,toplam],tour:bool,done:bool,at:ISO|null}. Aynı alan adındaki ders portalı (giriş, yoklama, proje seçimi) bunu okur.
+   Sunucu yok: tarayıcıdaki kayıt değiştirilebilir, bu bir caydırıcıdır. */
+const REQ=new Set(PILABS.map(x=>x.l)),heard=new Set((store.get('heard')||'').split(',').filter(Boolean));
+const reqL=()=>C.filter(l=>REQ.has(l.id)),hl=l=>l.steps.every((s,i)=>heard.has(key(l,i))),reqDone=()=>reqL().every(hl);
+const tourDone=()=>{try{return localStorage.getItem('esof301:tour-done')}catch{return null}};
+const locked=()=>!ext&&REQ.has(C[cur].id)&&!heard.has(key(C[cur],step));
+function gate(){const R=reqL(),n=R.filter(hl).length,all=n===R.length,td=!!tourDone(),nx=R.find(l=>!hl(l));
+  try{localStorage.setItem('esof301:gate',JSON.stringify({lessons:[n,R.length],tour:td,done:all&&td,at:all&&td?tourDone():null}))}catch{}
+  return`<div class="gate"><b>${_('Proje yolu','Project path')}</b><span class="${all?'ok':''}">${all?'✓':'○'} ${_('Zorunlu dersleri dinle','Listen to the required lessons')} <i class="mono">${n}/${R.length}</i></span><span class="${td?'ok':''}">${td?'✓':'○'} ${_('Pi rehberli turunu bitir','Finish the Pi guided tour')}</span>`+
+    (nx?`<a href="#/${LANG}/${nx.id}/${nx.steps.findIndex((s,i)=>!heard.has(key(nx,i)))+1}">${_('Sıradaki','Next')}: ${esc(nx.title)} →</a><small>${_('Sarı noktalı dersler zorunludur. Adım, sesli anlatım sonuna kadar dinlenince tamamlanır.','Lessons with a dot are required. A step counts once its narration has played to the end.')}</small>`
+     :!td?`<a href="${xUrl(EXT.lab[0])}">${_('Pi turuna git','Go to the Pi tour')} →</a>`
+     :`<strong>${_('Tamamlandı. Projeni almak için ders portalına dön.','All done. Go back to the course portal to get your project.')}</strong>`)+'</div>'}
+/* Sesli anlatım: tarayıcının kendi sesi (Web Speech), ses dosyası yok. Sayfa dilinde okur: adım başlığı, paragraflar,
+   sonra kareler altyazılarıyla birlikte ilerler; adım bitince sonrakine geçer, dersin sonunda soruyu okuyup durur. */
+const SY=window.speechSynthesis;let narr=false,talk=false,nid=0,utt=null;
+const voices=()=>!SY?[]:SY.getVoices().filter(v=>v.lang.toLowerCase().startsWith(LANG));
+const voice=()=>{const v=voices(),f=r=>v.find(x=>r.test(x.name+' '+x.lang));return f(/natural|neural/i)||f(/google|online|premium|enhanced/i)||f(/en[-_]US|tr[-_]TR/i)||v[0]};
+const plain=s=>s.replace(/\*\*|`/g,'').replace(/\s*→\s*/g,', ').replace(/\s*·\s*/g,', ').replace(/\s*×\s*/g,_(' çarpı ',' times ')).replace(/[≈~]\s*/g,_('yaklaşık ','about ')).replace(/\s*≤\s*/g,_(' en çok ',' at most ')).replace(/\n/g,' ');
+/* cümle cümle okunur: Chrome uzun tek parçayı yarıda keser */
+const sent=s=>plain(s).split(/(?<=[.!?])\s+/).filter(x=>/[\p{L}\p{N}]/u.test(x));
+const mute=()=>!SY||(SY.getVoices().length>0&&!voices().length);
+function say(list,then,id=nid){
+  if(id!==nid||!narr)return;if(!list.length)return then();
+  if(mute()){utt=null;return void setTimeout(()=>say(list.slice(1),then,id),500+list[0].length*62)}
+  const u=utt=new SpeechSynthesisUtterance(list[0]),v=voice();if(v)u.voice=v;u.lang=v?v.lang:LANG==='tr'?'tr-TR':'en-US';
+  u.onend=()=>say(list.slice(1),then,id);
+  u.onerror=e=>{if(id!==nid)return;if(e.error==='interrupted'||e.error==='canceled')return;setNarr(false);$('.cap p').textContent=_('Bu tarayıcı sesli anlatımı başlatamadı.','This browser could not start the narration.')};
+  SY.speak(u);
+}
+function hush(){nid++;talk=false;utt=null;if(SY)SY.cancel()}
+function narrate(){
+  hush();const id=nid,l=C[cur],s=l.steps[step],last=step===l.steps.length-1;talk=true;show(0);
+  const end=()=>{if(id!==nid)return;talk=false;if(REQ.has(l.id)&&!heard.has(key(l,step))){heard.add(key(l,step));store.set('heard',[...heard].join(','));side()}icon();if(!last)setTimeout(()=>{if(id===nid&&narr)move(1)},600)};
+  const fr=i=>{if(id!==nid)return;if(i===s.frames.length)return last?say([_('Kendini dene.','Check yourself.'),...sent(l.quiz.q)],end,id):end();show(i);say(sent(s.frames[i].c),()=>fr(i+1),id)};
+  say([s.t,...s.body].flatMap(sent),()=>fr(0),id);
+}
+function setNarr(v){
+  narr=v;const b=$('.voice');if(b){b.setAttribute('aria-pressed',v);b.classList.toggle('on',v)}
+  stop();if(v&&!ext){narrate();if(mute())$('.hint').textContent=_('Bu cihazda bu dilde ses yok: altyazılar aynı sürede kendiliğinden ilerler.','This device has no voice for this language: the captions advance by themselves at the same pace.')}
+}
+if(SY){SY.getVoices();addEventListener('pagehide',()=>SY.cancel())}
 
 function load(lang){LANG=lang;store.set('lang',lang);document.documentElement.lang=lang;const got=new Map(LESSONS.map(f=>{const l=f();return[l.id,l]})),i=lang==='tr'?1:2;
   C=COURSE.flatMap((c,n)=>c.l.map((x,k)=>got.has(x[0])&&{...got.get(x[0]),title:x[i],ch:n,no:`${n}.${k+1}`}).filter(Boolean))}
@@ -37,6 +80,7 @@ function route(){
 }
 const go=(l,s,lang=LANG)=>{const h=`#/${lang}/${C[l].id}/${s+1}`;if(h===location.hash)render();else location.hash=h};
 function move(d){
+  if(d>0&&!ext&&locked())return;
   if(ext){const n=EXT[ext.y][ext.i+d];if(ext.y==='lab'&&d<0){if(n)location.hash=xUrl(n);else go(C.length-1,C[C.length-1].steps.length-1)}else if(d<0)go(cur,C[cur].steps.length-1);else if(n)location.hash=xUrl(n);return}
   if(step+d>=0&&step+d<C[cur].steps.length)return go(cur,step+d);
   const n=cur+d;if(n===C.length)location.hash=xUrl(EXT.lab[0]);else if(n>=0)go(n,d>0?0:C[n].steps.length-1);
@@ -52,6 +96,7 @@ function shell(){
     <a class="lnk" href="${xUrl(EXT.sim[0])}">${_('Simülatörler','Simulators')}</a>
     <a class="lnk" href="${xUrl(EXT.lab[0])}">Pi Lab</a>
     <div class="lang" role="group" aria-label="${_('Dil','Language')}">${['tr','en'].map(x=>`<button data-l="${x}" lang="${x}" aria-pressed="${x===LANG}">${x.toUpperCase()}</button>`).join('')}</div>
+    ${`<button class="ic voice${narr?' on':''}" aria-pressed="${narr}" title="${_('Sesli anlatım','Narration')}" aria-label="${_('Sesli anlatım','Narration')}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>`}
     <button class="ic theme" aria-label="${_('Açık / koyu tema','Light / dark theme')}">◐</button>
     <details class="pdf"><summary class="btn">${_('PDF<span> indir</span>','<span>Download </span>PDF')}</summary><div></div></details>
     <button class="btn pres">${_('Sunum','Present')}</button></header>
@@ -68,9 +113,9 @@ function shell(){
   $('.menu').onclick=()=>{const o=document.body.classList.toggle('nav');$('.menu').setAttribute('aria-expanded',o)};
   $('.lang').onclick=e=>{const l=e.target.dataset.l;if(l&&l!==LANG){if(ext)location.hash=xUrl(ext,l);else go(cur,step,l)}};
   $('.theme').onclick=()=>{const t=isDark()?'light':'dark';document.documentElement.dataset.theme=t;store.set('theme',t);stage&&stage.theme();$('.ext iframe')?.contentWindow.postMessage({esof:'theme',v:t},'*')};
-  $('.pres').onclick=()=>setPresent(!present);
-  $('.prev').onclick=()=>move(-1);$('.next').onclick=()=>move(1);
-  $('.play').onclick=()=>timer?stop():play(true);
+  $('.pres').onclick=()=>setPresent(!present);if($('.voice'))$('.voice').onclick=()=>setNarr(!narr);
+  $('.prev').onclick=()=>move(-1);$('.next').onclick=()=>!ext&&locked()?(narr?narrate():setNarr(true)):move(1);
+  $('.play').onclick=()=>timer||talk?stop():narr?narrate():play(true);
   $('.fprev').onclick=()=>{stop();show(frame-1)};$('.fnext').onclick=()=>{stop();show(frame+1)};
   $('.find').onclick=openSearch;
   const inp=$('.search input');inp.oninput=results;
@@ -96,10 +141,10 @@ const SRC=()=>_('Nişantaşı Üniversitesi · Yazılım Mühendisliği. Ana kay
 const grp=(h,xs)=>xs.length?`<li class="grp">${h}</li>`+xs.map(x=>`<li><a class="lab${ext===x?' on':''}"${ext===x?' aria-current="page"':''} href="${xUrl(x)}"><i>${xDone(x)?'✓':x.y==='lab'?'&gt;_':'◆'}</i><span>${x.y==='lab'?`${x.i+1}. `:''}${esc(x.t[L01()])}</span></a></li>`).join(''):'';
 function side(){
   const tot=C.reduce((a,l)=>a+l.steps.length,0),dn=C.reduce((a,l)=>a+count(l),0),full=l=>count(l)===l.steps.length,pc=Math.round(dn/tot*100),ld=labDone();
-  $('.side').innerHTML=`<div class="prog"><span>${C.length} ${_('ders','lessons')} · ${PILABS.filter((x,i)=>ld[i]).length}/${PILABS.length} lab</span><b class="mono">${_('%'+pc,pc+'%')}</b><i><u style="width:${pc}%"></u></i></div>`+COURSE.map((c,n)=>{
+  $('.side').innerHTML=`<div class="prog"><span>${C.length} ${_('ders','lessons')} · ${PILABS.filter((x,i)=>ld[i]).length}/${PILABS.length} lab</span><b class="mono">${_('%'+pc,pc+'%')}</b><i><u style="width:${pc}%"></u></i></div>`+gate()+COURSE.map((c,n)=>{
     const ls=C.map((l,i)=>[l,i]).filter(([l])=>l.ch===n);if(!ls.length)return'';
     return(n===5?`<p class="mid">${_('Hafta 8 · Ara sınav','Week 8 · Midterm')}</p>`:'')+`<section><button class="ch" data-c="${n}" aria-expanded="${n===openCh}"><span class="wk mono">${String(n).padStart(2,'0')}</span><span>${esc(chap(n))}<small>${week(c)}</small></span><span class="pg mono">${ls.filter(([l])=>full(l)).length+(n===LABCH?EXT.lab.filter(xDone).length:0)}/${ls.length+(n===LABCH?EXT.lab.length:0)}</span></button>`+
-     (n===openCh?`<ul>${ls.map(([l,i])=>`<li><a href="#/${LANG}/${l.id}/1" class="${i===cur&&!ext?'on':''}"${i===cur&&!ext?' aria-current="page"':''}><i class="st ${full(l)?'full':count(l)?'half':''}"></i>${esc(l.title)}</a></li>`).join('')}${grp(_('Simülatörler','Simulators'),EXT.sim.filter(x=>ls.some(([l])=>l.id===x.l)))}${n===LABCH?grp(_('Raspberry Pi labları','Raspberry Pi labs'),EXT.lab):''}</ul>`:'')+'</section>'}).join('')+`<p class="src">${SRC()}</p>`;
+     (n===openCh?`<ul>${ls.map(([l,i])=>`<li><a href="#/${LANG}/${l.id}/1" class="${i===cur&&!ext?'on':''}${REQ.has(l.id)?hl(l)?' req hd':' req':''}"${i===cur&&!ext?' aria-current="page"':''}><i class="st ${full(l)?'full':count(l)?'half':''}"></i>${esc(l.title)}</a></li>`).join('')}${grp(_('Simülatörler','Simulators'),EXT.sim.filter(x=>ls.some(([l])=>l.id===x.l)))}${n===LABCH?grp(_('Raspberry Pi labları','Raspberry Pi labs'),EXT.lab):''}</ul>`:'')+'</section>'}).join('')+`<p class="src">${SRC()}</p>`;
   $('.side [aria-current]')?.scrollIntoView({block:'nearest'});
   $('.side').onclick=e=>{const b=e.target.closest('.ch');if(b){const n=+b.dataset.c;openCh=openCh===n?-1:n;side();$(`.ch[data-c="${n}"]`).focus()}};
 }
@@ -113,10 +158,10 @@ function renderExt(){
   $('.ext').innerHTML=`<iframe title="${esc(t)}" src="${x.src()}"></iframe>`;
   $('.where').innerHTML=`<span>${xName(x)} · ${x.i+1} / ${G.length}</span><b>${esc(t)}</b>`;
   $('.dots').innerHTML=G.map(o=>`<li><a href="${xUrl(o)}" class="${o===x?'on':xDone(o)?'was':''}"${o===x?' aria-current="page"':''} title="${esc(o.t[L01()])}" aria-label="${esc(o.t[L01()])}">${o.i+1}</a></li>`).join('');
-  $('.prev').disabled=false;$('.prev').textContent='← '+(x.y==='lab'?_('Geri','Back'):_('Derse dön','Back to the lesson'));$('.next').disabled=x.i===G.length-1;$('.next').textContent=x.y==='lab'?_('Sonraki lab →','Next lab →'):_('Sonraki simülatör →','Next simulator →');
+  $('.next').classList.remove('lock');$('.prev').disabled=false;$('.prev').textContent='← '+(x.y==='lab'?_('Geri','Back'):_('Derse dön','Back to the lesson'));$('.next').disabled=x.i===G.length-1;$('.next').textContent=x.y==='lab'?_('Sonraki lab →','Next lab →'):_('Sonraki simülatör →','Next simulator →');
   side();$('main').scrollTop=0;
 }
-addEventListener('message',e=>{const f=$('.ext iframe'),d=e.data;if(!f||e.source!==f.contentWindow||!d)return;if(d.esof==='h'&&d.v>0)f.style.height=Math.min(6000,Math.ceil(d.v))+'px';else if(d.esof==='done')side()});
+addEventListener('message',e=>{const f=$('.ext iframe'),d=e.data;if(!f||e.source!==f.contentWindow||!d)return;if(d.esof==='h'&&d.v>0)f.style.height=Math.min(6000,Math.ceil(d.v))+'px';else if(d.esof==='done'||d.esof==='tour-done')side()});
 function render(){
   setExt(false);$('.prev').textContent='← '+_('Geri','Back');
   const l=C[cur],s=l.steps[step];stop();if(lastCh!==l.ch)openCh=lastCh=l.ch;
@@ -134,21 +179,22 @@ function render(){
     document.querySelectorAll('.quiz button').forEach(b=>b.className='');e.target.closest('button').className=ok?'ok':'no';
     $('.why').innerHTML=ok?_('Doğru. ','Correct. ')+rich(l.quiz.why):_('Bu değil, bir daha düşün.','Not this one, think again.')};
   $('.dots').innerHTML=l.steps.map((x,i)=>`<li><a href="#/${LANG}/${l.id}/${i+1}" class="${i===step?'on':seen.has(key(l,i))?'was':''}"${i===step?' aria-current="step"':''} title="${esc(x.t)}" aria-label="${i+1}. ${esc(x.t)}">${i+1}${i===step?`<span>${esc(x.t)}</span>`:''}</a></li>`).join('');
-  $('.prev').disabled=!cur&&!step;$('.next').disabled=false;
-  $('.next').textContent=last?cur<C.length-1?_('Sonraki ders →','Next lesson →'):_('Pi labları →','Pi labs →'):_('İleri →','Next →');
-  side();if(stage){stage.instant=still;stage.fit(s,lastL!==l.id)}lastL=l.id;show(0);if(!still)play();
+  $('.prev').disabled=!cur&&!step;
+  side();if(stage){stage.instant=still;stage.fit(s,lastL!==l.id)}lastL=l.id;show(0);if(narr)narrate();else if(!still)play();
 }
 function show(i){
   const s=C[cur].steps[step],n=s.frames.length;frame=Math.max(0,Math.min(n-1,i));const f=s.frames[frame];
   if(stage){stage.show(f);stage.cv.setAttribute('aria-label',s.t+': '+f.c)}
   $('.cap p').innerHTML=rich(f.c);$('.count').textContent=`${frame+1}/${n}`;$('.fprev').disabled=!frame;$('.fnext').disabled=frame===n-1;icon();
 }
-function icon(){const e=frame===C[cur].steps[step].frames.length-1&&!timer,b=$('.play');b.textContent=timer?'❚❚':e?'↻':'▶';b.setAttribute('aria-label',timer?_('Duraklat','Pause'):e?_('Baştan oynat','Replay'):_('Oynat','Play'))}
+function nextBtn(){if(ext)return;const l=C[cur],last=step===l.steps.length-1,b=$('.next'),k=locked();b.disabled=k&&talk;b.classList.toggle('lock',k);
+  b.textContent=k?talk?_('Dinleniyor…','Listening…'):_('▶ Dinle','▶ Listen'):last?cur<C.length-1?_('Sonraki ders →','Next lesson →'):_('Pi labları →','Pi labs →'):_('İleri →','Next →')}
+function icon(){nextBtn();const on=timer||talk,e=frame===C[cur].steps[step].frames.length-1&&!on,b=$('.play');b.textContent=on?'❚❚':e?'↻':'▶';b.setAttribute('aria-label',on?_('Duraklat','Pause'):e?_('Baştan oynat','Replay'):_('Oynat','Play'))}
 function play(user){
   const fr=C[cur].steps[step].frames;if(frame===fr.length-1){if(!user||fr.length<2)return icon();show(0)}
   const tick=()=>{timer=setTimeout(()=>{show(frame+1);if(frame<fr.length-1)tick();else{timer=null;icon()}},1800+fr[frame].c.length*24)};tick();icon();
 }
-function stop(){clearTimeout(timer);timer=null;if($('.play')&&C.length)icon()}
+function stop(){clearTimeout(timer);timer=null;if(talk||utt)hush();if($('.play')&&C.length)icon()}
 addEventListener('hashchange',route);
 addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();return openSearch()}

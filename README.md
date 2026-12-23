@@ -8,6 +8,9 @@ Nişantaşı Üniversitesi ESOF301 İşletim Sistemleri dersinin etkileşimli si
 - **9 simülatör:** süreç yaşam döngüsü, Amdahl yasası, CPU zamanlayıcı, sınırlı tampon, yemek yiyen filozoflar, adres çevirme, sayfa değiştirme, disk zamanlama, dosya blokları.
 - **10 Raspberry Pi labı (10. bölümde):** tarayıcıda çalışan simüle edilmiş Raspberry Pi 4 terminali. Komutların işletim sisteminin içinde yaptıkları 3B sahnede canlanır; tamamlanan lab kendiliğinden işaretlenir.
 - **Final ders notu:** iki dilde, tamamı ya da bölüm bölüm, görselli PDF.
+- **Rehberli tur (Pi labında):** sağ üstteki kutu 22 adımda komutları tek tek yazdırır (komutlar tıklamayla gelmez, elle yazılır); masaüstünde küçük bir proje kurulur (dizin, dosya, betik, izin, süreç, bellek, disk, boru) ve her komuttan sonra çıktı açıklanır. Tur bitince tarayıcıda `esof301:tour-done` anahtarı yazılır. Terminal çubuğundaki "Sesli anlat" düğmesi komut açıklamalarını sesli okur.
+- **Proje yolu:** kenar çubuğundaki kart. Zorunlu dersler (Pi lablarının bağlı olduğu 10 ders) sesli anlatımla sonuna kadar dinlenir, "İleri" o zamana kadar kilitlidir; sonra Pi turu açılır. Durum tarayıcıda `esof301:gate` anahtarına yazılır, ders portalı (Lovable) proje seçimini buna göre açar.
+- **Sesli anlatım:** üst çubuktaki hoparlör düğmesi. Tarayıcının kendi sesiyle (Web Speech) sayfa dilinde okur, kareleri altyazıyla birlikte ilerletir; ses dosyası yoktur, ses kalitesi tarayıcıya bağlıdır.
 - Arama, açık/koyu tema, sunum modu. İlerleme yalnız tarayıcıda (localStorage) saklanır, hiçbir veri dışarı gitmez.
 
 ## Çalıştırma
